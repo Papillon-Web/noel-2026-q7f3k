@@ -253,7 +253,7 @@ async function demarrer() {
     const q = etat.index, ma = ++session;
     let b = base;                                  // texte propre à cette écoute
     rec.on("partialresult", m => { if (ma !== session) return; const p = m.result.partial; if (p) enregistrer((b + p).trim(), q); });
-    rec.on("result", m => { const t = m.result.text; if (t) b = b + t + " "; if (ma === session || rec.__fin) enregistrer(b.trim(), q); });
+    rec.on("result", m => { const t = m.result.text; if (t) b = b + t + " "; if (ma === session || rec.__fin) enregistrer(b.trim(), q); if (rec.__fin && rec.__ok) { const f = rec.__ok; rec.__ok = null; f(); } });
     const src = ctx.createMediaStreamSource(flux);
     const noeud = ctx.createScriptProcessor(2048, 1, 1);
     noeud.onaudioprocess = ev => { try { rec.acceptWaveform(ev.inputBuffer); } catch (e) {} };
@@ -266,34 +266,70 @@ async function demarrer() {
   }
 }
 function demarrerChrome() {
-  reco = new Reco(); reco.lang = "fr-FR"; reco.continuous = true; reco.interimResults = true;
   const q = etat.index, ma = ++session;
-  reco.onresult = ev => {
-    if (ma !== session) return;
-    let enCours = "";
-    for (let k = ev.resultIndex; k < ev.results.length; k++) {
-      const t = ev.results[k][0].transcript;
-      if (ev.results[k].isFinal) base += t.trim() + " "; else enCours += t;
-    }
-    enregistrer((base + enCours).trim(), q);
+  let acquis = base;                              // texte des écoutes précédentes (Chrome se relance après chaque silence)
+  let fin = false, r = null;
+  const lancer = () => {
+    r = new Reco(); r.lang = "fr-FR"; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
+    let tour = "";
+    r.onresult = ev => {
+      if (ma !== session && !fin) return;
+      // on reconstruit tout le texte de ce tour à chaque fois : rien ne se perd, rien ne se double (bug connu d'Android)
+      const morceaux = [];
+      for (let k = 0; k < ev.results.length; k++) {
+        const t = ev.results[k][0].transcript.trim(); if (!t) continue;
+        const prec = morceaux[morceaux.length - 1];
+        if (prec && t.toLowerCase().startsWith(prec.toLowerCase())) morceaux[morceaux.length - 1] = t;   // Android répète la phrase d'avant
+        else morceaux.push(t);
+      }
+      tour = morceaux.join(" ").replace(/\s+/g, " ");
+      enregistrer((acquis + tour).trim(), q);
+    };
+    r.onerror = ev => {
+      if (ev.error === "not-allowed" || ev.error === "service-not-allowed") { fin = true; session++; bouton(false); dire("Le micro est refusé. Autorisez-le, ou touchez « Corriger ou écrire ma réponse ».", true); }
+    };
+    r.onend = () => {
+      if (tour) acquis = (acquis + tour).trim() + " ";
+      if (fin) { if (fermer) { const f = fermer; fermer = null; f(); } return; }
+      if (ma === session && ecoute) { try { lancer(); } catch (e) {} }   // relance immédiate, sans trou
+    };
+    r.start(); reco = r;
   };
-  reco.onerror = ev => {
-    if (ev.error === "not-allowed" || ev.error === "service-not-allowed") { arreter(); dire("Le micro est refusé. Autorisez-le, ou touchez « Corriger ou écrire ma réponse ».", true); }
-  };
-  reco.onend = () => { if (ecoute) { try { reco.start(); } catch (e) { arreter(); } } };
-  try { reco.start(); bouton(true); dire("🎤 Je vous écoute… parlez, puis touchez « J'ai fini »."); } catch (e) { dire("Le micro n'a pas pu s'ouvrir.", true); }
+  // « J'ai fini » : on arrête d'écouter mais on laisse Chrome écrire les derniers mots avant de passer à la suite
+  arretEnDouceur = () => new Promise(ok => {
+    fin = true; fermer = ok;
+    try { r.stop(); } catch (e) { ok(); }
+    setTimeout(() => { if (fermer) { fermer = null; ok(); } }, 4000);
+  });
+  try { lancer(); bouton(true); dire("🎤 Je vous écoute… parlez, puis touchez « J'ai fini »."); } catch (e) { dire("Le micro n'a pas pu s'ouvrir.", true); }
 }
-function arreter() {
+let arretEnDouceur = null, fermer = null, finVosk = null;
+function arreter(douceur) {
   const etaitActif = ecoute;
-  session++;                                   // plus rien de l'écoute précédente ne s'écrit nulle part
+  session++;                                   // les nouveaux bouts de phrase ne s'écrivent plus…
   bouton(false);
-  if (reco) { try { reco.stop(); } catch (e) {} reco = null; }
+  const attentes = [];
+  if (reco) { if (arretEnDouceur) attentes.push(arretEnDouceur()); else { try { reco.stop(); } catch (e) {} } reco = null; arretEnDouceur = null; }
   if (vosk.noeud) { try { vosk.noeud.disconnect(); } catch (e) {} vosk.noeud = null; }
   if (vosk.ctx) { try { vosk.ctx.close(); } catch (e) {} vosk.ctx = null; }
-  if (vosk.rec) { const r = vosk.rec; vosk.rec = null; r.__fin = true; try { r.retrieveFinalResult(); } catch (e) {} setTimeout(() => { try { r.remove(); } catch (e) {} }, 3000); }
-  if (etaitActif) { dire("C'est noté."); $("micro").hidden = true; $("apres").hidden = false; }
+  if (vosk.rec) {                              // …mais la dictée intégrée finit d'écrire tout ce qu'elle a entendu
+    const r = vosk.rec; vosk.rec = null; r.__fin = true;
+    attentes.push(new Promise(ok => {
+      r.__ok = () => { ok(); setTimeout(() => { try { r.remove(); } catch (e) {} }, 500); };
+      try { r.retrieveFinalResult(); } catch (e) { ok(); }
+      setTimeout(ok, 20000);
+    }));
+  }
+  const tout = Promise.all(attentes);
+  finVosk = tout;
+  if (etaitActif && douceur) {
+    $("micro").hidden = true;
+    if (attentes.length) dire("✍️ J'écris la fin de votre réponse…");
+    tout.then(() => { if (ecoute) return; dire("C'est noté."); $("apres").hidden = false; });
+  } else if (etaitActif) { $("micro").hidden = true; $("apres").hidden = false; dire("C'est noté."); }
+  return tout;
 }
-$("micro").onclick = () => (ecoute ? arreter() : demarrer());
+$("micro").onclick = () => (ecoute ? arreter(true) : demarrer());
 $("completer").onclick = () => { $("apres").hidden = true; $("micro").hidden = false; demarrer(); };
 
 /* ---------- Fin : envoi automatique ---------- */
@@ -302,8 +338,8 @@ function texte() {
   QUESTIONS.forEach((q, i) => { l.push((i + 1) + ". " + q); l.push("→ " + (etat.reponses[i] || "(pas de réponse)")); l.push(""); });
   return l.join("\n");
 }
-function finir() {
-  arreter();
+async function finir() {
+  await arreter();
   if (vosk.flux) { vosk.flux.getTracks().forEach(t => t.stop()); vosk.flux = null; }
   video(11, "Merci", afficherFin);
 }
