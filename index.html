@@ -85,11 +85,14 @@
     <p class="etat" id="etat"></p>
     <div class="transcrit" id="transcrit"></div>
     <textarea id="saisie" hidden></textarea>
-    <button class="lien" id="corriger">✏️ Corriger ou écrire ma réponse</button>
-    <div class="rangee">
-      <button class="btn" id="revoir">↺ Revoir la question</button>
-      <button class="btn plein" id="suivant">Suivante →</button>
+    <div id="apres" hidden>
+      <button class="gros vert" id="suivant" style="width:100%">Question suivante →</button>
+      <div class="rangee" style="margin-top:10px">
+        <button class="btn" id="corriger">✏️ Corriger</button>
+        <button class="btn" id="completer">🎤 Compléter</button>
+      </div>
     </div>
+    <button class="lien" id="revoir">↺ Revoir la vidéo de la question</button>
   </div></div>
 </section>
 
@@ -125,6 +128,7 @@ const CLE = "questionnaire-noel-v3";
 const $ = id => document.getElementById(id);
 
 let etat = { prenom: "", reponses: QUESTIONS.map(() => ""), index: 0, envoye: false };
+if (location.hash === "#recommencer") { try { localStorage.removeItem(CLE); } catch (e) {} history.replaceState(null, "", location.pathname); }
 try { const s = JSON.parse(localStorage.getItem(CLE) || "null"); if (s && Array.isArray(s.reponses)) etat = s; } catch (e) {}
 const garder = () => { try { localStorage.setItem(CLE, JSON.stringify(etat)); } catch (e) {} };
 const montrer = id => document.querySelectorAll(".ecran").forEach(e => e.classList.toggle("actif", e.id === id));
@@ -166,10 +170,12 @@ function repondre(i) {
   $("question").textContent = QUESTIONS[i];
   $("transcrit").textContent = etat.reponses[i] || "";
   $("transcrit").hidden = false; $("saisie").hidden = true;
-  $("suivant").textContent = i === N - 1 ? "Terminer →" : "Suivante →";
+  $("suivant").textContent = i === N - 1 ? "Terminer →" : "Question suivante →";
   $("etat").className = "etat"; $("etat").textContent = "";
+  $("apres").hidden = true; $("micro").hidden = false;
+  setTimeout(() => { if (document.getElementById("e-reponse").classList.contains("actif") && !ecoute) demarrer(); }, 300);   // le micro s'ouvre tout seul
 }
-function enregistrer(v) { etat.reponses[etat.index] = v; $("transcrit").textContent = v; garder(); }
+function enregistrer(v, q = etat.index) { etat.reponses[q] = v; if (q === etat.index) $("transcrit").textContent = v; garder(); }
 $("revoir").onclick = () => poserQuestion(etat.index);
 $("suivant").onclick = () => {
   arreter();
@@ -179,14 +185,14 @@ $("suivant").onclick = () => {
 $("corriger").onclick = () => {
   arreter();
   $("saisie").value = etat.reponses[etat.index] || "";
-  $("saisie").hidden = false; $("transcrit").hidden = true; $("saisie").focus();
+  $("saisie").hidden = false; $("transcrit").hidden = true; $("apres").hidden = false; $("micro").hidden = true; $("saisie").focus();
 };
 $("saisie").oninput = () => { etat.reponses[etat.index] = $("saisie").value; garder(); };
 
 /* ---------- Dictée : le texte s'écrit pendant qu'on parle ----------
    1) la dictée de Chrome si elle existe ; 2) sinon la dictée intégrée à la page (Vosk, dans le téléphone). */
 const Reco = window.SpeechRecognition || window.webkitSpeechRecognition;
-let ecoute = false, base = "", reco = null;
+let ecoute = false, base = "", reco = null, session = 0;
 let vosk = { modele: null, enCours: null, flux: null, ctx: null, noeud: null, rec: null };
 
 function preparerVosk() {
@@ -203,7 +209,7 @@ function preparerVosk() {
 function bouton(actif) {
   ecoute = actif;
   $("micro").classList.toggle("ecoute", actif);
-  $("micro").textContent = actif ? "⏹ J'ai fini" : "🎤 Appuyez et parlez";
+  $("micro").textContent = actif ? "✅ J'ai fini de répondre" : "🎤 Appuyez et parlez";
 }
 function dire(t, alerte) { $("etat").textContent = t; $("etat").className = alerte ? "etat alerte" : "etat"; }
 
@@ -213,19 +219,20 @@ async function demarrer() {
   if (Reco) return demarrerChrome();
   dire("Préparation du micro…");
   try {
-    const flux = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } });
+    const flux = (vosk.flux && vosk.flux.active) ? vosk.flux : await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } });
     vosk.flux = flux;
     if (!vosk.modele) { dire("Préparation de la dictée, quelques secondes…"); await preparerVosk(); }
     const ctx = new (window.AudioContext || window.webkitAudioContext)();
     const rec = new vosk.modele.KaldiRecognizer(ctx.sampleRate);
-    rec.on("partialresult", m => { const p = m.result.partial; enregistrer((base + p).trim()); });
-    rec.on("result", m => { const t = m.result.text; if (t) base = (base + t + " "); enregistrer(base.trim()); });
+    const q = etat.index, ma = ++session;
+    rec.on("partialresult", m => { if (ma !== session) return; const p = m.result.partial; enregistrer((base + p).trim(), q); });
+    rec.on("result", m => { if (ma !== session) return; const t = m.result.text; if (t) base = (base + t + " "); enregistrer(base.trim(), q); });
     const src = ctx.createMediaStreamSource(flux);
     const noeud = ctx.createScriptProcessor(4096, 1, 1);
     noeud.onaudioprocess = ev => { try { rec.acceptWaveform(ev.inputBuffer); } catch (e) {} };
     src.connect(noeud); noeud.connect(ctx.destination);
     Object.assign(vosk, { ctx, noeud, rec });
-    bouton(true); dire("Je vous écoute… parlez normalement.");
+    bouton(true); dire("🎤 Je vous écoute… parlez, puis touchez « J'ai fini ».");
   } catch (e) {
     arreter();
     dire("Le micro n'a pas pu s'ouvrir. Autorisez le micro quand le téléphone le demande, ou touchez « Corriger ou écrire ma réponse ».", true);
@@ -233,32 +240,34 @@ async function demarrer() {
 }
 function demarrerChrome() {
   reco = new Reco(); reco.lang = "fr-FR"; reco.continuous = true; reco.interimResults = true;
+  const q = etat.index, ma = ++session;
   reco.onresult = ev => {
+    if (ma !== session) return;
     let enCours = "";
     for (let k = ev.resultIndex; k < ev.results.length; k++) {
       const t = ev.results[k][0].transcript;
       if (ev.results[k].isFinal) base += t.trim() + " "; else enCours += t;
     }
-    enregistrer((base + enCours).trim());
+    enregistrer((base + enCours).trim(), q);
   };
   reco.onerror = ev => {
     if (ev.error === "not-allowed" || ev.error === "service-not-allowed") { arreter(); dire("Le micro est refusé. Autorisez-le, ou touchez « Corriger ou écrire ma réponse ».", true); }
   };
   reco.onend = () => { if (ecoute) { try { reco.start(); } catch (e) { arreter(); } } };
-  try { reco.start(); bouton(true); dire("Je vous écoute… parlez normalement."); } catch (e) { dire("Le micro n'a pas pu s'ouvrir.", true); }
+  try { reco.start(); bouton(true); dire("🎤 Je vous écoute… parlez, puis touchez « J'ai fini »."); } catch (e) { dire("Le micro n'a pas pu s'ouvrir.", true); }
 }
 function arreter() {
   const etaitActif = ecoute;
+  session++;                                   // plus rien de l'écoute précédente ne s'écrit nulle part
   bouton(false);
   if (reco) { try { reco.stop(); } catch (e) {} reco = null; }
-  if (vosk.rec) { try { vosk.rec.retrieveFinalResult(); } catch (e) {} }
   if (vosk.noeud) { try { vosk.noeud.disconnect(); } catch (e) {} vosk.noeud = null; }
   if (vosk.ctx) { try { vosk.ctx.close(); } catch (e) {} vosk.ctx = null; }
-  if (vosk.flux) { vosk.flux.getTracks().forEach(t => t.stop()); vosk.flux = null; }
   if (vosk.rec) { const r = vosk.rec; vosk.rec = null; setTimeout(() => { try { r.remove(); } catch (e) {} }, 1500); }
-  if (etaitActif) dire("C'est noté. Vous pouvez compléter, corriger, ou passer à la suite.");
+  if (etaitActif) { dire("C'est noté."); $("micro").hidden = true; $("apres").hidden = false; }
 }
 $("micro").onclick = () => (ecoute ? arreter() : demarrer());
+$("completer").onclick = () => { $("apres").hidden = true; $("micro").hidden = false; demarrer(); };
 
 /* ---------- Fin : envoi automatique ---------- */
 function texte() {
@@ -268,6 +277,7 @@ function texte() {
 }
 function finir() {
   arreter();
+  if (vosk.flux) { vosk.flux.getTracks().forEach(t => t.stop()); vosk.flux = null; }
   video(11, "Merci", afficherFin);
 }
 async function afficherFin() {
