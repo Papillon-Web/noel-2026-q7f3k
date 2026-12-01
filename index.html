@@ -8,95 +8,104 @@
 <style>
   :root { --rouge:#b3262e; --vert:#1f5d3a; --creme:#fbf6ee; --encre:#2a2320; --doux:#6b5f58; }
   * { box-sizing:border-box; }
-  html,body { margin:0; background:#1b1412; color:var(--encre); font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
-  .ecran { display:none; min-height:100svh; flex-direction:column; align-items:center; }
-  .ecran.actif { display:flex; }
-  .carte { padding-top:env(safe-area-inset-top); padding-bottom:env(safe-area-inset-bottom); width:100%; max-width:560px; background:var(--creme); min-height:100svh; display:flex; flex-direction:column; }
-  .haut { padding:16px 20px 8px; display:flex; justify-content:space-between; align-items:center; font-size:15px; color:var(--doux); }
-  .barre { height:6px; background:#e8ddd0; margin:0 20px; border-radius:3px; overflow:hidden; }
-  .barre i { display:block; height:100%; background:var(--vert); width:0; transition:width .4s; }
-  .video { position:relative; margin:12px 20px 0; border-radius:16px; overflow:hidden; background:#000; aspect-ratio:9/16; height:48svh; align-self:center; transition:height .3s; }
-  .reponse-en-cours .video { height:24svh; }
-  .video video { width:100%; height:100%; object-fit:cover; display:block; }
-  .video .lire { position:absolute; inset:0; display:none; align-items:center; justify-content:center; background:rgba(0,0,0,.35); border:0; color:#fff; font-size:20px; font-weight:600; cursor:pointer; }
-  .video .lire.visible { display:flex; }
-  .question { padding:14px 20px 4px; font-size:21px; line-height:1.3; font-weight:700; }
-  .zone { padding:8px 20px 20px; display:flex; flex-direction:column; gap:12px; }
-  textarea { width:100%; min-height:110px; font-size:19px; line-height:1.4; padding:14px; border:2px solid #d9ccbd; border-radius:14px; background:#fff; color:var(--encre); resize:vertical; font-family:inherit; }
-  textarea:focus { outline:none; border-color:var(--vert); }
+  html,body { margin:0; height:100%; background:#120d0b; color:var(--encre); font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
+  .ecran { display:none; position:fixed; inset:0; }
+  .ecran.actif { display:block; }
   button { font-family:inherit; }
-  .micro { box-sizing:border-box; display:flex; align-items:center; justify-content:center; gap:12px; width:100%; padding:18px; font-size:21px; font-weight:700; color:#fff; background:var(--rouge); border:0; border-radius:16px; cursor:pointer; }
+
+  /* Écrans vidéo : la vidéo en 9/16, toute la hauteur de l'écran */
+  .scene { position:absolute; inset:0; display:flex; justify-content:center; background:#120d0b; }
+  .scene video, .scene img { height:100%; max-width:100%; aspect-ratio:9/16; object-fit:cover; display:block; }
+  .jouer { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); display:none; align-items:center; gap:12px;
+           padding:20px 30px; font-size:22px; font-weight:700; color:#fff; background:var(--rouge); border:0; border-radius:40px; box-shadow:0 6px 24px rgba(0,0,0,.4); cursor:pointer; }
+  .jouer.visible { display:flex; }
+  .bas { position:absolute; left:0; right:0; bottom:0; padding:20px 20px calc(24px + env(safe-area-inset-bottom));
+         display:flex; flex-direction:column; gap:12px; align-items:center; background:linear-gradient(transparent, rgba(0,0,0,.75) 35%); }
+  .bas > * { width:100%; max-width:520px; }
+  .titre { color:#fff; font-size:30px; font-weight:800; margin:0; text-align:center; text-shadow:0 2px 8px rgba(0,0,0,.6); }
+  .sous { color:#f3ece4; font-size:18px; line-height:1.4; margin:0; text-align:center; text-shadow:0 1px 6px rgba(0,0,0,.7); }
+  input[type=text] { font-size:20px; padding:14px; border:0; border-radius:14px; font-family:inherit; }
+  .gros { display:flex; align-items:center; justify-content:center; gap:12px; padding:18px; font-size:21px; font-weight:700; color:#fff; background:var(--rouge); border:0; border-radius:16px; cursor:pointer; text-decoration:none; }
+  .gros.vert { background:var(--vert); }
+  .gros.wa { background:#1f8f4e; }
+  .compteur { position:absolute; top:calc(12px + env(safe-area-inset-top)); left:16px; color:#fff; font-size:16px; background:rgba(0,0,0,.45); padding:6px 12px; border-radius:20px; }
+
+  /* Écran de réponse */
+  .feuille { position:absolute; inset:0; overflow-y:auto; background:var(--creme); padding:calc(20px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom)); }
+  .feuille > div { max-width:560px; margin:0 auto; display:flex; flex-direction:column; gap:14px; }
+  .num { color:var(--doux); font-size:16px; }
+  .barre { height:6px; background:#e8ddd0; border-radius:3px; overflow:hidden; }
+  .barre i { display:block; height:100%; background:var(--vert); }
+  .question { font-size:23px; line-height:1.3; font-weight:800; margin:0; }
+  .micro { width:100%; padding:26px 18px; font-size:24px; }
   .micro.ecoute { background:var(--vert); animation:pulse 1.4s infinite; }
-  @keyframes pulse { 0%,100% { box-shadow:0 0 0 0 rgba(31,93,58,.5);} 50% { box-shadow:0 0 0 12px rgba(31,93,58,0);} }
-  .transcrit { min-height:70px; font-size:20px; line-height:1.4; background:#fff; border-radius:14px; padding:14px; border:2px solid #d9ccbd; white-space:pre-wrap; }
-  .transcrit:empty::before { content:"Votre réponse s'affichera ici…"; color:#a89a8e; }
-  .lien { background:none; border:0; color:var(--vert); font-size:16px; text-decoration:underline; padding:4px; cursor:pointer; }
-  .aide.vu { color:var(--rouge); font-weight:700; }
-  .aide { font-size:16px; color:var(--doux); line-height:1.4; margin:0; }
+  @keyframes pulse { 0%,100% { box-shadow:0 0 0 0 rgba(31,93,58,.55);} 50% { box-shadow:0 0 0 14px rgba(31,93,58,0);} }
+  .etat { font-size:17px; color:var(--doux); margin:0; text-align:center; min-height:1.3em; }
+  .etat.alerte { color:var(--rouge); font-weight:700; }
+  .transcrit { min-height:90px; font-size:21px; line-height:1.4; background:#fff; border-radius:14px; padding:14px; border:2px solid #d9ccbd; white-space:pre-wrap; }
+  .transcrit:empty::before { content:"Votre réponse s'affichera ici, pendant que vous parlez…"; color:#a89a8e; }
+  textarea { width:100%; min-height:120px; font-size:20px; line-height:1.4; padding:14px; border:2px solid var(--vert); border-radius:14px; background:#fff; font-family:inherit; }
+  .lien { background:none; border:0; color:var(--vert); font-size:17px; text-decoration:underline; padding:4px; cursor:pointer; }
   .rangee { display:flex; gap:10px; }
-  .btn { display:block; flex:1; padding:16px; font-size:18px; font-weight:600; border-radius:14px; border:2px solid var(--vert); background:#fff; color:var(--vert); cursor:pointer; }
+  .btn { flex:1; padding:17px; font-size:18px; font-weight:700; border-radius:14px; border:2px solid var(--vert); background:#fff; color:var(--vert); cursor:pointer; text-align:center; text-decoration:none; }
   .btn.plein { background:var(--vert); color:#fff; }
-  .btn:disabled { opacity:.5; }
-  .accueil { padding:28px 24px; display:flex; flex-direction:column; gap:18px; justify-content:center; flex:1; }
-  .accueil h1 { font-size:30px; margin:0; color:var(--rouge); }
-  .accueil p { font-size:19px; line-height:1.45; margin:0; }
-  .accueil img { width:100%; border-radius:16px; max-height:38svh; object-fit:cover; object-position:center 20%; }
-  input[type=text] { width:100%; font-size:20px; padding:14px; border:2px solid #d9ccbd; border-radius:14px; font-family:inherit; }
-  .recap { padding:0 20px 20px; display:flex; flex-direction:column; gap:10px; }
-  .recap div { background:#fff; border-radius:12px; padding:12px 14px; font-size:16px; }
+  .recap div { background:#fff; border-radius:12px; padding:12px 14px; font-size:16px; margin-top:8px; }
   .recap b { display:block; margin-bottom:4px; }
-  .fin h2 { font-size:26px; margin:0; color:var(--vert); }
-  .envoye { display:none; font-size:18px; color:var(--vert); font-weight:700; }
+  .ok { font-size:19px; color:var(--vert); font-weight:800; margin:0; }
+  @media (prefers-reduced-motion: reduce) { .micro.ecoute { animation:none; } }
 </style>
 </head>
 <body>
 
-<!-- Accueil -->
-<section class="ecran actif" id="e-accueil"><div class="carte"><div class="accueil">
-  <img src="v/affiche.jpg" alt="">
-  <h1>Le questionnaire de Noël</h1>
-  <p>10 petites questions en vidéo. Vous répondez <b>à la voix</b> : vous appuyez sur le bouton rouge et vous parlez, c'est écrit tout seul.</p>
-  <p>Environ 5 minutes. Pensez à monter le son 🔊</p>
-  <input type="text" id="prenom" placeholder="Votre prénom" autocomplete="given-name">
-  <button class="micro" id="commencer">▶ Commencer</button>
-</div></div></section>
+<!-- 1. Accueil -->
+<section class="ecran actif" id="e-accueil">
+  <div class="scene"><img src="v/affiche.jpg" alt=""></div>
+  <div class="bas">
+    <p class="titre">Le questionnaire de Noël</p>
+    <p class="sous">10 petites questions en vidéo. Pour répondre, vous appuyez sur le bouton rouge et vous parlez : c'est écrit tout seul. Montez le son 🔊</p>
+    <input type="text" id="prenom" placeholder="Votre prénom" autocomplete="given-name">
+    <button class="gros" id="commencer">▶ Commencer</button>
+  </div>
+</section>
 
-<!-- Questions -->
-<section class="ecran" id="e-question"><div class="carte">
-  <div class="haut"><span id="numero"></span><span id="prenomHaut"></span></div>
-  <div class="barre"><i id="progres"></i></div>
-  <div class="video"><video id="lecteur" playsinline preload="auto"></video><button class="lire" id="lire">▶ Toucher pour voir la vidéo</button></div>
-  <div class="question" id="texteQuestion"></div>
-  <div class="zone" id="zoneReponse">
-    <button class="micro" id="micro">🎤 Appuyez et parlez</button>
-    <p class="aide" id="aide">Parlez normalement : votre réponse s'écrit toute seule. Appuyez encore quand vous avez fini.</p>
-    <div id="transcrit" class="transcrit"></div>
-    <button class="lien" id="ecrire">✏️ Je préfère écrire ou corriger</button>
-    <textarea id="reponse" hidden placeholder="Votre réponse"></textarea>
+<!-- 2. Vidéo (intro, questions, merci) -->
+<section class="ecran" id="e-video">
+  <div class="scene"><video id="lecteur" playsinline preload="auto"></video></div>
+  <span class="compteur" id="compteur"></span>
+  <button class="jouer" id="jouer">▶ Regarder</button>
+</section>
+
+<!-- 3. Réponse -->
+<section class="ecran" id="e-reponse">
+  <div class="feuille"><div>
+    <span class="num" id="num"></span>
+    <div class="barre"><i id="progres"></i></div>
+    <p class="question" id="question"></p>
+    <button class="gros micro" id="micro">🎤 Appuyez et parlez</button>
+    <p class="etat" id="etat"></p>
+    <div class="transcrit" id="transcrit"></div>
+    <textarea id="saisie" hidden></textarea>
+    <button class="lien" id="corriger">✏️ Corriger ou écrire ma réponse</button>
     <div class="rangee">
-      <button class="btn" id="revoir">↺ Revoir</button>
-      <button class="btn plein" id="suivant">Question suivante →</button>
+      <button class="btn" id="revoir">↺ Revoir la question</button>
+      <button class="btn plein" id="suivant">Suivante →</button>
     </div>
-  </div>
-</div></section>
+  </div></div>
+</section>
 
-<!-- Fin -->
-<section class="ecran" id="e-fin"><div class="carte">
-  <div class="video"><video id="lecteurFin" playsinline preload="auto"></video></div>
-  <div class="accueil fin" style="flex:0">
-    <h2>Merci 🎄</h2>
-    <p id="etatEnvoi">Envoi de vos réponses à Frédéric…</p>
-    <p class="aide">Vous pouvez aussi lui envoyer une copie :</p>
-    <a class="micro" id="envoyerWa" style="background:#1f8f4e;text-decoration:none" target="_blank" rel="noopener">📱 Envoyer par WhatsApp</a>
-    <a class="btn" id="envoyerMail" style="text-align:center;text-decoration:none">✉️ Envoyer par mail</a>
-    <button class="btn" id="copier">📋 Copier mes réponses</button>
-    <p class="aide">Si les boutons ne s'ouvrent pas : copiez vos réponses et envoyez-les à <b>pilotes@majorveil.fr</b>.</p>
-    <p class="envoye" id="envoye">C'est envoyé, merci beaucoup !</p>
-  </div>
-  <div class="recap" id="recap"></div>
-</div></section>
+<!-- 4. Fin -->
+<section class="ecran" id="e-fin">
+  <div class="feuille"><div>
+    <p class="question">Merci 🎄</p>
+    <p class="ok" id="envoi">Envoi de vos réponses à Frédéric…</p>
+    <p class="etat">Vous pouvez aussi lui envoyer une copie :</p>
+    <a class="gros wa" id="wa" target="_blank" rel="noopener">📱 Envoyer par WhatsApp</a>
+    <div class="recap" id="recap"></div>
+  </div></div>
+</section>
 
 <script>
+{
 const QUESTIONS = [
   "Qu'est-ce qui vous fait perdre le plus de temps ou d'énergie en ce moment ?",
   "Avez-vous déjà reçu un faux mail, un faux SMS ou un faux appel pour vous soutirer de l'argent ?",
@@ -109,138 +118,173 @@ const QUESTIONS = [
   "Racontez-nous la dernière fois qu'un papier ou une démarche vous a posé problème.",
   "Si vous aviez un assistant qui s'occupe de vos papiers, de vos démarches, de vos soucis d'informatique et de votre sécurité, est-ce que ça changerait votre vie ?"
 ];
-const VIDEO = i => "v/q" + String(i).padStart(2, "0") + ".mp4";   // 0 = intro, 1..10 = questions, 11 = merci
-const DEST_MAIL = "pilotes@majorveil.fr";
-const CLE = "questionnaire-noel-v2";
-
-let etat = { prenom: "", reponses: QUESTIONS.map(() => ""), index: -1 };
-try { const s = JSON.parse(localStorage.getItem(CLE) || "null"); if (s && Array.isArray(s.reponses)) etat = s; } catch (e) {}
-function garder() { try { localStorage.setItem(CLE, JSON.stringify(etat)); } catch (e) {} }
-
+const N = QUESTIONS.length;
+const VIDEO = i => "v/q" + String(i).padStart(2, "0") + ".mp4";   // 0 intro, 1..10 questions, 11 merci
+const SERVEUR = "https://majorveil-serveur.broquere-frederic.workers.dev/avis";
+const CLE = "questionnaire-noel-v3";
 const $ = id => document.getElementById(id);
+
+let etat = { prenom: "", reponses: QUESTIONS.map(() => ""), index: 0, envoye: false };
+try { const s = JSON.parse(localStorage.getItem(CLE) || "null"); if (s && Array.isArray(s.reponses)) etat = s; } catch (e) {}
+const garder = () => { try { localStorage.setItem(CLE, JSON.stringify(etat)); } catch (e) {} };
+const montrer = id => document.querySelectorAll(".ecran").forEach(e => e.classList.toggle("actif", e.id === id));
+
+/* ---------- Vidéos ---------- */
 const lecteur = $("lecteur");
-function montrer(id) { document.querySelectorAll(".ecran").forEach(e => e.classList.toggle("actif", e.id === id)); window.scrollTo(0, 0); }
-
-// Préchargement discret de la vidéo suivante
-const cache = document.createElement("video"); cache.preload = "auto"; cache.muted = true;
-function precharger(i) { if (i <= 11) { cache.src = VIDEO(i); cache.load(); } }
-
-function jouer(src, el) {
-  el.src = src; el.load();
-  const p = el.play();
-  if (p && p.catch) p.catch(() => { if (el === lecteur) $("lire").classList.add("visible"); });
+let apresVideo = null;
+function video(i, compteur, ensuite) {
+  montrer("e-video");
+  $("compteur").textContent = compteur;
+  apresVideo = ensuite;
+  $("jouer").classList.remove("visible");
+  lecteur.src = VIDEO(i);
+  const p = lecteur.play();
+  if (p && p.catch) p.catch(() => $("jouer").classList.add("visible"));   // lecture bloquée : un toucher suffit
+  if (i + 1 <= 11) { const l = document.createElement("link"); l.rel = "preload"; l.as = "video"; l.href = VIDEO(i + 1); document.head.appendChild(l); }
 }
-$("lire").onclick = () => { $("lire").classList.remove("visible"); lecteur.play().catch(() => {}); };
+$("jouer").onclick = () => { $("jouer").classList.remove("visible"); lecteur.play().catch(() => $("jouer").classList.add("visible")); };
+lecteur.onclick = () => { if (lecteur.paused) $("jouer").onclick(); };
+lecteur.onended = () => { if (apresVideo) apresVideo(); };
 
+/* ---------- Déroulé ---------- */
 $("prenom").value = etat.prenom || "";
 $("commencer").onclick = () => {
   etat.prenom = $("prenom").value.trim(); garder();
-  // L'introduction joue d'abord, puis la question 1 enchaîne toute seule.
-  afficherQuestion(etat.index >= 0 ? etat.index : -1);
+  preparerVosk();                                  // le micro se prépare pendant l'introduction
+  if (etat.index > 0) return poserQuestion(etat.index);
+  video(0, "Introduction", () => poserQuestion(0));
 };
-
-function afficherQuestion(i) {
+function poserQuestion(i) {
   etat.index = i; garder();
-  montrer("e-question");
-  $("prenomHaut").textContent = etat.prenom ? "🎄 " + etat.prenom : "";
-  arreterEcoute();
-  if (i < 0) {                       // introduction
-    $("numero").textContent = "Introduction";
-    $("progres").style.width = "0%";
-    $("texteQuestion").textContent = "";
-    $("zoneReponse").style.display = "none";
-    lecteur.onended = () => afficherQuestion(0);
-    jouer(VIDEO(0), lecteur); precharger(1);
-    return;
-  }
-  $("zoneReponse").style.display = "flex";
-  $("numero").textContent = "Question " + (i + 1) + " sur " + QUESTIONS.length;
-  $("progres").style.width = (i / QUESTIONS.length * 100) + "%";
-  $("texteQuestion").textContent = QUESTIONS[i];
-  document.getElementById("e-question").classList.remove("reponse-en-cours");
-  $("reponse").hidden = true; $("transcrit").style.display = "";
-  $("reponse").value = etat.reponses[i] || ""; $("transcrit").textContent = etat.reponses[i] || "";
-  $("suivant").textContent = i === QUESTIONS.length - 1 ? "Terminer →" : "Question suivante →";
-  lecteur.onended = null;
-  jouer(VIDEO(i + 1), lecteur); precharger(i + 2);
+  arreter();
+  video(i + 1, "Question " + (i + 1) + " sur " + N, () => repondre(i));
+}
+function repondre(i) {
+  montrer("e-reponse");
+  $("num").textContent = "Question " + (i + 1) + " sur " + N;
+  $("progres").style.width = ((i + 1) / N * 100) + "%";
+  $("question").textContent = QUESTIONS[i];
+  $("transcrit").textContent = etat.reponses[i] || "";
+  $("transcrit").hidden = false; $("saisie").hidden = true;
+  $("suivant").textContent = i === N - 1 ? "Terminer →" : "Suivante →";
+  $("etat").className = "etat"; $("etat").textContent = "";
+}
+function enregistrer(v) { etat.reponses[etat.index] = v; $("transcrit").textContent = v; garder(); }
+$("revoir").onclick = () => poserQuestion(etat.index);
+$("suivant").onclick = () => {
+  arreter();
+  if (!$("saisie").hidden) enregistrer($("saisie").value.trim());
+  if (etat.index < N - 1) poserQuestion(etat.index + 1); else finir();
+};
+$("corriger").onclick = () => {
+  arreter();
+  $("saisie").value = etat.reponses[etat.index] || "";
+  $("saisie").hidden = false; $("transcrit").hidden = true; $("saisie").focus();
+};
+$("saisie").oninput = () => { etat.reponses[etat.index] = $("saisie").value; garder(); };
+
+/* ---------- Dictée : le texte s'écrit pendant qu'on parle ----------
+   1) la dictée de Chrome si elle existe ; 2) sinon la dictée intégrée à la page (Vosk, dans le téléphone). */
+const Reco = window.SpeechRecognition || window.webkitSpeechRecognition;
+let ecoute = false, base = "", reco = null;
+let vosk = { modele: null, enCours: null, flux: null, ctx: null, noeud: null, rec: null };
+
+function preparerVosk() {
+  if (vosk.modele || vosk.enCours || Reco) return vosk.enCours;
+  vosk.enCours = new Promise((ok, ko) => {
+    const s = document.createElement("script"); s.src = "vosk.js";
+    s.onload = async () => { try { vosk.modele = await Vosk.createModel(new URL("modele-fr.tar.gz", location.href).href); ok(vosk.modele); } catch (e) { ko(e); } };
+    s.onerror = ko; document.head.appendChild(s);
+  });
+  vosk.enCours.catch(() => { vosk.enCours = null; });
+  return vosk.enCours;
 }
 
-$("reponse").addEventListener("input", () => { etat.reponses[etat.index] = $("reponse").value; $("transcrit").textContent = $("reponse").value; garder(); });
-$("revoir").onclick = () => { lecteur.currentTime = 0; lecteur.play().catch(() => {}); };
-$("suivant").onclick = () => {
-  arreterEcoute();
-  etat.reponses[etat.index] = $("reponse").value.trim(); garder();
-  if (etat.index < QUESTIONS.length - 1) afficherQuestion(etat.index + 1); else finir();
-};
+function bouton(actif) {
+  ecoute = actif;
+  $("micro").classList.toggle("ecoute", actif);
+  $("micro").textContent = actif ? "⏹ J'ai fini" : "🎤 Appuyez et parlez";
+}
+function dire(t, alerte) { $("etat").textContent = t; $("etat").className = alerte ? "etat alerte" : "etat"; }
 
-// ---- Réponse à la voix : le texte s'écrit pendant qu'on parle (sans clavier) ----
-const Reco = window.SpeechRecognition || window.webkitSpeechRecognition;
-let reco = null, ecoute = false, base = "";
-function majTexte(v) { $("reponse").value = v; $("transcrit").textContent = v; etat.reponses[etat.index] = v; garder(); }
-function modeEcrire() { arreterEcoute(); $("reponse").hidden = false; $("transcrit").style.display = "none"; $("reponse").focus(); }
-$("ecrire").onclick = modeEcrire;
-if (!Reco) { $("micro").style.display = "none"; $("aide").textContent = "Ce téléphone ne permet pas la dictée ici : écrivez votre réponse, ou utilisez le micro de votre clavier."; }
-function demarrerEcoute() {
-  lecteur.pause();
-  document.getElementById("e-question").classList.add("reponse-en-cours");
+async function demarrer() {
+  if (!$("saisie").hidden) { enregistrer($("saisie").value.trim()); $("saisie").hidden = true; $("transcrit").hidden = false; }
+  base = (etat.reponses[etat.index] || "").trim(); if (base) base += " ";
+  if (Reco) return demarrerChrome();
+  dire("Préparation du micro…");
+  try {
+    const flux = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } });
+    vosk.flux = flux;
+    if (!vosk.modele) { dire("Préparation de la dictée, quelques secondes…"); await preparerVosk(); }
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const rec = new vosk.modele.KaldiRecognizer(ctx.sampleRate);
+    rec.on("partialresult", m => { const p = m.result.partial; enregistrer((base + p).trim()); });
+    rec.on("result", m => { const t = m.result.text; if (t) base = (base + t + " "); enregistrer(base.trim()); });
+    const src = ctx.createMediaStreamSource(flux);
+    const noeud = ctx.createScriptProcessor(4096, 1, 1);
+    noeud.onaudioprocess = ev => { try { rec.acceptWaveform(ev.inputBuffer); } catch (e) {} };
+    src.connect(noeud); noeud.connect(ctx.destination);
+    Object.assign(vosk, { ctx, noeud, rec });
+    bouton(true); dire("Je vous écoute… parlez normalement.");
+  } catch (e) {
+    arreter();
+    dire("Le micro n'a pas pu s'ouvrir. Autorisez le micro quand le téléphone le demande, ou touchez « Corriger ou écrire ma réponse ».", true);
+  }
+}
+function demarrerChrome() {
   reco = new Reco(); reco.lang = "fr-FR"; reco.continuous = true; reco.interimResults = true;
-  base = $("reponse").value ? $("reponse").value.trim() + " " : "";
   reco.onresult = ev => {
-    let fini = "", enCours = "";
-    for (let k = ev.resultIndex; k < ev.results.length; k++) { const t = ev.results[k][0].transcript; if (ev.results[k].isFinal) fini += t + " "; else enCours += t; }
-    if (fini) base = (base + fini).replace(/\s+/g, " ");
-    majTexte((base + enCours).replace(/\s+/g, " ").trimStart());
+    let enCours = "";
+    for (let k = ev.resultIndex; k < ev.results.length; k++) {
+      const t = ev.results[k][0].transcript;
+      if (ev.results[k].isFinal) base += t.trim() + " "; else enCours += t;
+    }
+    enregistrer((base + enCours).trim());
   };
   reco.onerror = ev => {
-    if (ev.error === "not-allowed" || ev.error === "service-not-allowed") { $("aide").textContent = "Le micro est refusé. Touchez « Autoriser » quand le téléphone le demande, ou écrivez votre réponse."; $("aide").classList.add("vu"); }
-    if (ev.error !== "no-speech") arreterEcoute();
+    if (ev.error === "not-allowed" || ev.error === "service-not-allowed") { arreter(); dire("Le micro est refusé. Autorisez-le, ou touchez « Corriger ou écrire ma réponse ».", true); }
   };
-  reco.onend = () => { if (ecoute) { try { reco.start(); } catch (e) { arreterEcoute(); } } };
-  try { reco.start(); ecoute = true; } catch (e) { ecoute = false; }
-  $("micro").classList.toggle("ecoute", ecoute);
-  $("micro").textContent = ecoute ? "⏹ J'ai fini" : "🎤 Appuyez et parlez";
+  reco.onend = () => { if (ecoute) { try { reco.start(); } catch (e) { arreter(); } } };
+  try { reco.start(); bouton(true); dire("Je vous écoute… parlez normalement."); } catch (e) { dire("Le micro n'a pas pu s'ouvrir.", true); }
 }
-function arreterEcoute() {
-  ecoute = false;
+function arreter() {
+  const etaitActif = ecoute;
+  bouton(false);
   if (reco) { try { reco.stop(); } catch (e) {} reco = null; }
-  $("micro").classList.remove("ecoute"); $("micro").textContent = "🎤 Appuyez et parlez";
+  if (vosk.rec) { try { vosk.rec.retrieveFinalResult(); } catch (e) {} }
+  if (vosk.noeud) { try { vosk.noeud.disconnect(); } catch (e) {} vosk.noeud = null; }
+  if (vosk.ctx) { try { vosk.ctx.close(); } catch (e) {} vosk.ctx = null; }
+  if (vosk.flux) { vosk.flux.getTracks().forEach(t => t.stop()); vosk.flux = null; }
+  if (vosk.rec) { const r = vosk.rec; vosk.rec = null; setTimeout(() => { try { r.remove(); } catch (e) {} }, 1500); }
+  if (etaitActif) dire("C'est noté. Vous pouvez compléter, corriger, ou passer à la suite.");
 }
-$("micro").onclick = () => (ecoute ? arreterEcoute() : demarrerEcoute());
-// ---- Fin et envoi ----
-async function envoyerAuServeur() {
-  if (etat.envoye) { $("etatEnvoi").textContent = "✅ Vos réponses sont bien arrivées chez Frédéric. Merci !"; return; }
-  const texte = texteReponses().slice(0, 3000);
-  try {
-    await fetch("https://majorveil-serveur.broquere-frederic.workers.dev/avis", { method: "POST", mode: "no-cors", headers: { "content-type": "text/plain" }, body: JSON.stringify({ texte }) });
-    etat.envoye = true; garder();
-    $("etatEnvoi").textContent = "✅ Vos réponses sont bien parties chez Frédéric. Merci !";
-  } catch (e) {
-    $("etatEnvoi").textContent = "L'envoi automatique n'a pas marché : utilisez le bouton WhatsApp ci-dessous.";
-  }
-}
-function texteReponses() {
-  const lignes = ["Questionnaire de Noël — réponses de " + (etat.prenom || "(prénom non indiqué)"), ""];
-  QUESTIONS.forEach((q, i) => { lignes.push((i + 1) + ". " + q); lignes.push("→ " + (etat.reponses[i] || "(pas de réponse)")); lignes.push(""); });
-  return lignes.join("\n");
+$("micro").onclick = () => (ecoute ? arreter() : demarrer());
+
+/* ---------- Fin : envoi automatique ---------- */
+function texte() {
+  const l = ["Questionnaire de Noël — réponses de " + (etat.prenom || "(prénom non indiqué)"), ""];
+  QUESTIONS.forEach((q, i) => { l.push((i + 1) + ". " + q); l.push("→ " + (etat.reponses[i] || "(pas de réponse)")); l.push(""); });
+  return l.join("\n");
 }
 function finir() {
+  arreter();
+  video(11, "Merci", afficherFin);
+}
+async function afficherFin() {
   montrer("e-fin");
   const r = $("recap"); r.textContent = "";
-  QUESTIONS.forEach((q, i) => {
-    const d = document.createElement("div"); const b = document.createElement("b");
-    b.textContent = (i + 1) + ". " + q; d.appendChild(b);
-    d.appendChild(document.createTextNode(etat.reponses[i] || "(pas de réponse)"));
-    r.appendChild(d);
-  });
-  jouer(VIDEO(11), $("lecteurFin"));
-  envoyerAuServeur();
-  $("envoyerWa").href = "https://wa.me/?text=" + encodeURIComponent(texteReponses());
-  $("envoyerMail").href = "mailto:" + DEST_MAIL + "?subject=" + encodeURIComponent("Questionnaire de Noël — " + (etat.prenom || "réponses")) + "&body=" + encodeURIComponent(texteReponses());
+  QUESTIONS.forEach((q, i) => { const d = document.createElement("div"), b = document.createElement("b"); b.textContent = (i + 1) + ". " + q; d.appendChild(b); d.appendChild(document.createTextNode(etat.reponses[i] || "(pas de réponse)")); r.appendChild(d); });
+  $("wa").href = "https://wa.me/?text=" + encodeURIComponent(texte());
+  if (etat.envoye) { $("envoi").textContent = "✅ Vos réponses sont bien arrivées chez Frédéric. Merci !"; return; }
+  try {
+    await fetch(SERVEUR, { method: "POST", mode: "no-cors", headers: { "content-type": "text/plain" }, body: JSON.stringify({ texte: texte().slice(0, 3000) }) });
+    etat.envoye = true; garder();
+    $("envoi").textContent = "✅ Vos réponses sont parties chez Frédéric. Merci !";
+  } catch (e) {
+    $("envoi").textContent = "L'envoi automatique n'a pas marché : touchez le bouton WhatsApp ci-dessous.";
+  }
 }
-$("copier").onclick = () => {
-  const ok = () => { $("envoye").textContent = "Réponses copiées. Collez-les dans un message à Frédéric."; $("envoye").style.display = "block"; };
-  try { navigator.clipboard.writeText(texteReponses()).then(ok, () => {}); } catch (e) {}
-};
+}
 </script>
 </body>
 </html>
