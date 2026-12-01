@@ -32,6 +32,9 @@
 
   /* Écran de réponse */
   .feuille { position:absolute; inset:0; overflow-y:auto; background:var(--creme); padding:calc(20px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom)); }
+  #e-reponse { background:transparent; }
+  #e-reponse .feuille { background:transparent; display:flex; flex-direction:column; justify-content:flex-end; }
+  #e-reponse .feuille > div { width:100%; background:rgba(251,246,238,.93); border-radius:22px; padding:18px; box-shadow:0 -6px 30px rgba(0,0,0,.35); }
   .feuille > div { max-width:560px; margin:0 auto; display:flex; flex-direction:column; gap:14px; }
   .num { color:var(--doux); font-size:16px; }
   .barre { height:6px; background:#e8ddd0; border-radius:3px; overflow:hidden; }
@@ -131,7 +134,7 @@ let etat = { prenom: "", reponses: QUESTIONS.map(() => ""), index: 0, envoye: fa
 if (location.hash === "#recommencer") { try { localStorage.removeItem(CLE); } catch (e) {} history.replaceState(null, "", location.pathname); }
 try { const s = JSON.parse(localStorage.getItem(CLE) || "null"); if (s && Array.isArray(s.reponses)) etat = s; } catch (e) {}
 const garder = () => { try { localStorage.setItem(CLE, JSON.stringify(etat)); } catch (e) {} };
-const montrer = id => document.querySelectorAll(".ecran").forEach(e => e.classList.toggle("actif", e.id === id));
+const montrer = (id, aussi) => document.querySelectorAll(".ecran").forEach(e => e.classList.toggle("actif", e.id === id || e.id === aussi));
 
 /* ---------- Vidéos ---------- */
 const lecteur = $("lecteur");
@@ -164,7 +167,8 @@ function poserQuestion(i) {
   video(i + 1, "Question " + (i + 1) + " sur " + N, () => repondre(i));
 }
 function repondre(i) {
-  montrer("e-reponse");
+  montrer("e-reponse", "e-video");          // le couple, les chiennes et le chalet restent en fond
+  $("jouer").classList.remove("visible"); $("compteur").textContent = "";
   $("num").textContent = "Question " + (i + 1) + " sur " + N;
   $("progres").style.width = ((i + 1) / N * 100) + "%";
   $("question").textContent = QUESTIONS[i];
