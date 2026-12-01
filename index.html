@@ -172,7 +172,7 @@ function poserQuestion(i) {
 }
 function repondre(i) {
   montrer("e-reponse", "e-video");          // le couple, les chiennes et le chalet restent en fond
-  $("jouer").classList.remove("visible"); $("compteur").textContent = "Question " + (i + 1) + " sur " + N;
+  $("jouer").classList.remove("visible"); $("compteur").textContent = "";
   try { lecteur.pause(); lecteur.currentTime = 1.2; } catch (e) {}   // une belle image du couple, pas la fin assombrie
   $("num").textContent = "Question " + (i + 1) + " sur " + N;
   $("progres").style.width = ((i + 1) / N * 100) + "%";
