@@ -157,6 +157,21 @@ $("jouer").onclick = () => { $("jouer").classList.remove("visible"); lecteur.pla
 lecteur.onclick = () => { if (lecteur.paused) $("jouer").onclick(); };
 lecteur.onended = () => { if (apresVideo) apresVideo(); };
 
+/* ---------- Dans le navigateur d'une appli (WhatsApp, Claude…) : rouvrir dans Chrome, où la dictée Google est instantanée ---------- */
+const ANDROID = /Android/i.test(navigator.userAgent);
+const AVEC_DICTEE_GOOGLE = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+function lienChrome() {
+  const u = location.href.replace(/^https:\/\//, "").replace(/#.*$/, "");
+  return "intent://" + u + "#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=" + encodeURIComponent(location.href.replace(/#.*$/, "") + "#sanschrome") + ";end";
+}
+if (ANDROID && !AVEC_DICTEE_GOOGLE && location.hash !== "#sanschrome") {
+  const a = document.createElement("a");
+  a.href = lienChrome(); a.className = "gros vert"; a.textContent = "🎤 Ouvrir dans Chrome (dictée plus rapide)";
+  a.style.textDecoration = "none";
+  document.querySelector("#e-accueil .bas").insertBefore(a, $("commencer"));
+  $("commencer").textContent = "▶ Continuer ici";
+}
+
 /* ---------- Déroulé ---------- */
 $("prenom").value = etat.prenom || "";
 $("commencer").onclick = () => {
@@ -231,13 +246,16 @@ async function demarrer() {
     const flux = (vosk.flux && vosk.flux.active) ? vosk.flux : await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } });
     vosk.flux = flux;
     if (!vosk.modele) { dire("Préparation de la dictée, quelques secondes…"); await preparerVosk(); }
-    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    let ctx;
+    try { ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 }); }
+    catch (e) { ctx = new (window.AudioContext || window.webkitAudioContext)(); }
     const rec = new vosk.modele.KaldiRecognizer(ctx.sampleRate);
     const q = etat.index, ma = ++session;
-    rec.on("partialresult", m => { if (ma !== session) return; const p = m.result.partial; enregistrer((base + p).trim(), q); });
-    rec.on("result", m => { if (ma !== session) return; const t = m.result.text; if (t) base = (base + t + " "); enregistrer(base.trim(), q); });
+    let b = base;                                  // texte propre à cette écoute
+    rec.on("partialresult", m => { if (ma !== session) return; const p = m.result.partial; if (p) enregistrer((b + p).trim(), q); });
+    rec.on("result", m => { const t = m.result.text; if (t) b = b + t + " "; if (ma === session || rec.__fin) enregistrer(b.trim(), q); });
     const src = ctx.createMediaStreamSource(flux);
-    const noeud = ctx.createScriptProcessor(4096, 1, 1);
+    const noeud = ctx.createScriptProcessor(2048, 1, 1);
     noeud.onaudioprocess = ev => { try { rec.acceptWaveform(ev.inputBuffer); } catch (e) {} };
     src.connect(noeud); noeud.connect(ctx.destination);
     Object.assign(vosk, { ctx, noeud, rec });
@@ -272,7 +290,7 @@ function arreter() {
   if (reco) { try { reco.stop(); } catch (e) {} reco = null; }
   if (vosk.noeud) { try { vosk.noeud.disconnect(); } catch (e) {} vosk.noeud = null; }
   if (vosk.ctx) { try { vosk.ctx.close(); } catch (e) {} vosk.ctx = null; }
-  if (vosk.rec) { const r = vosk.rec; vosk.rec = null; setTimeout(() => { try { r.remove(); } catch (e) {} }, 1500); }
+  if (vosk.rec) { const r = vosk.rec; vosk.rec = null; r.__fin = true; try { r.retrieveFinalResult(); } catch (e) {} setTimeout(() => { try { r.remove(); } catch (e) {} }, 3000); }
   if (etaitActif) { dire("C'est noté."); $("micro").hidden = true; $("apres").hidden = false; }
 }
 $("micro").onclick = () => (ecoute ? arreter() : demarrer());
