@@ -738,11 +738,13 @@ function arreter(douceur) {
     attentes.push(new Promise(ok => {
       r.__ok = () => { ok(); setTimeout(() => { try { r.remove(); } catch (e) {} }, 500); };
       try { r.retrieveFinalResult(); } catch (e) { ok(); }
-      setTimeout(ok, 20000);
+      setTimeout(ok, 4000);                    // jamais plus de 4 s d'attente (Firefox : écran noir sinon)
     }));
   }
   const tout = Promise.all(attentes);
   finVosk = tout;
+  // Firefox (dictée intégrée) : on rend le micro après chaque réponse, sinon le son des vidéos suivantes est coupé
+  tout.then(() => { if (!ecoute && vosk.flux) { try { vosk.flux.getTracks().forEach(x => x.stop()); } catch (e) {} vosk.flux = null; } });
   if (etaitActif) {
     $("micro").hidden = true; $("avant").hidden = true;    // plus de bouton micro après « J'ai fini »
     const bilan = () => (etat.reponses[etat.index] || "").trim() ? dire("C'est noté.") : dire("Je n'ai rien entendu. Touchez « Compléter » pour réessayer, « Corriger » pour écrire, ou passez à la suite.", true);
