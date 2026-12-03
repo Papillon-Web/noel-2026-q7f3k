@@ -235,7 +235,7 @@ const VIDEO = i => "../v/q" + String(i).padStart(2, "0") + ".mp4";   // 0 intro,
 const BASE = "https://majorveil-serveur.broquere-frederic.workers.dev";
 const SERVEUR = BASE + "/avis";
 const MAX_HEURE = 5;                     // le serveur actuel accepte 5 envois par heure et par connexion
-const CLE = "questionnaire-noel-v4";
+const CLE = "questionnaire-noel-v5";
 // Réglages en attente du oui de Frédéric : faciles à changer ici
 const CONSERVATION_MOIS = 12;                     // durée de conservation proposée (le serveur corrigé efface tout seul)
 const CONTACT = "pilotes@majorveil.fr";           // adresse pour les copies par mail et pour les droits (proposée)
@@ -322,12 +322,11 @@ function nettoyer() {   // plus de réponses orphelines quand on change les serv
 }
 
 /* ---------- Le parcours : 9 questions à la voix (la plus ouverte d'abord), la présentation, 7 questions à toucher, la question 17 à la voix, le profil ---------- */
-const ORDRE_VOIX = [6, 0, 1, 2, 3, 4, 5, 7, 8];
+const ORDRE_VOIX = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];   // dans l'ordre des vidéos (« Question n / 10 » est écrit dans la vidéo)
 const ETAPES = [];
 ORDRE_VOIX.forEach(i => ETAPES.push({ t: "voix", i }));
 ETAPES.push({ t: "pres" });
 CHOIX.forEach((c, k) => ETAPES.push({ t: "choix", k }));
-ETAPES.push({ t: "voix", i: 9 });
 ETAPES.push({ t: "profil" });
 const NB_Q = ETAPES.filter(e => e.t === "voix" || e.t === "choix").length;   // 17
 function numero(pas) { let n = 0; for (let p = 0; p <= pas; p++) if (ETAPES[p].t === "voix" || ETAPES[p].t === "choix") n++; return n; }
