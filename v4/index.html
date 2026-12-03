@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Le questionnaire de Noël</title>
+<style>
+  :root { --rouge:#b3262e; --vert:#1f5d3a; --creme:#fbf6ee; --encre:#2a2320; --doux:#5f544d; }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent; }
+  textarea, input, .recap, .pres-texte, .transcrit { -webkit-user-select:text; user-select:text; }
+  button, a, summary { touch-action:manipulation; }
+  html,body { margin:0; height:100%; background:#120d0b; color:var(--encre); font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
+  .ecran { display:none; position:fixed; inset:0; }
+  .ecran.actif { display:block; }
+  button { font-family:inherit; }
+  :focus-visible { outline:3px solid #f2c94c; outline-offset:2px; }
+
+  /* Écrans vidéo : la vidéo en 9/16, toute la hauteur de l'écran */
+  .scene { position:absolute; inset:0; display:flex; justify-content:center; background:#120d0b; }
+  .scene video, .scene img { height:100%; max-width:100%; aspect-ratio:9/16; object-fit:cover; display:block; }
+  .jouer { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); display:none; align-items:center; gap:12px;
+           padding:20px 30px; font-size:22px; font-weight:700; color:#fff; background:var(--rouge); border:0; border-radius:40px; box-shadow:0 6px 24px rgba(0,0,0,.4); cursor:pointer; }
+  .jouer.visible { display:flex; }
+  .bas { position:absolute; left:0; right:0; bottom:0; max-height:100%; overflow-y:auto; padding:20px 20px calc(24px + env(safe-area-inset-bottom));
+         display:flex; flex-direction:column; gap:12px; align-items:center; background:linear-gradient(transparent, rgba(0,0,0,.8) 25%); }
+  .bas > * { width:100%; max-width:520px; flex-shrink:0; }
+  .titre { color:#fff; font-size:30px; font-weight:800; margin:0; text-align:center; text-shadow:0 2px 8px rgba(0,0,0,.6); }
+  .sous { color:#f3ece4; font-size:18px; line-height:1.4; margin:0; text-align:center; text-shadow:0 1px 6px rgba(0,0,0,.7); }
+  input[type=text] { font-size:20px; padding:14px; border:0; border-radius:14px; font-family:inherit; width:100%; }
+  .gros { display:flex; align-items:center; justify-content:center; gap:12px; padding:18px; font-size:21px; font-weight:700; color:#fff; background:var(--rouge); border:0; border-radius:16px; cursor:pointer; text-decoration:none; min-height:56px; }
+  .gros.vert { background:var(--vert); }
+  .gros.wa { background:#1f8f4e; }
+  .compteur { display:none; }
+  .rgpd { background:rgba(251,246,238,.95); color:var(--encre); border-radius:14px; padding:10px 14px; font-size:18px; line-height:1.4; }
+  .rgpd summary { cursor:pointer; font-weight:700; min-height:44px; display:flex; align-items:center; }
+  .rgpd p { margin:8px 0; }
+  .rgpd a { display:inline-block; min-height:44px; line-height:44px; padding:0 4px; color:var(--vert); font-weight:700; }
+  .mesure { display:flex; gap:12px; align-items:flex-start; background:rgba(251,246,238,.95); color:var(--encre); border-radius:14px; padding:12px 14px; font-size:18px; line-height:1.4; cursor:pointer; min-height:48px; }
+  .mesure input { width:28px; height:28px; flex:0 0 28px; margin:2px 0 0; accent-color:var(--vert); }
+  .discret { background:rgba(0,0,0,.35); color:#fff; border:2px solid rgba(255,255,255,.7); border-radius:14px; font-size:18px; padding:12px; min-height:48px; cursor:pointer; }
+  /* boutons posés sur la vidéo */
+  .vbtn { position:absolute; top:calc(10px + env(safe-area-inset-top)); min-height:48px; padding:10px 16px; font-size:18px; font-weight:700; color:#fff; background:rgba(0,0,0,.55); border:2px solid rgba(255,255,255,.6); border-radius:24px; cursor:pointer; z-index:2; }
+  #v-retour { left:10px; } #v-passer { right:10px; }
+  #v-texte { position:absolute; left:12px; right:12px; bottom:calc(20px + env(safe-area-inset-bottom)); margin:0 auto; max-width:520px; background:rgba(0,0,0,.7); color:#fff; font-size:21px; font-weight:700; line-height:1.35; text-align:center; padding:14px 16px; border-radius:16px; }
+  #e-video.fond .vbtn, #e-video.fond #v-texte { display:none; }
+
+  /* Écran de réponse */
+  .feuille { position:absolute; inset:0; overflow-y:auto; background:var(--creme); padding:calc(20px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom)); }
+  #e-reponse { background:transparent; }
+  #e-reponse .feuille { background:transparent; display:flex; flex-direction:column; }
+  #e-reponse .feuille::before { content:""; flex:1 0 0; }
+  #e-reponse .feuille > div { width:100%; background:rgba(251,246,238,.96); border-radius:22px; padding:14px 16px; gap:10px; box-shadow:0 -6px 30px rgba(0,0,0,.35); }
+  #e-reponse .question { font-size:20px; }
+  #e-reponse .micro { padding:18px; font-size:22px; }
+  #e-reponse .transcrit { min-height:60px; font-size:19px; max-height:32vh; overflow-y:auto; }
+  #e-reponse .barre { display:none; }
+  .feuille > div { max-width:560px; margin:0 auto; display:flex; flex-direction:column; gap:14px; }
+  .num { color:var(--doux); font-size:18px; }
+  .barre { height:6px; background:#e8ddd0; border-radius:3px; overflow:hidden; }
+  .barre i { display:block; height:100%; background:var(--vert); }
+  .question { font-size:23px; line-height:1.3; font-weight:800; margin:0; }
+  .micro { width:100%; padding:26px 18px; font-size:24px; }
+  .micro.ecoute { background:var(--vert); animation:pulse 1.4s infinite; }
+  @keyframes pulse { 0%,100% { box-shadow:0 0 0 0 rgba(31,93,58,.55);} 50% { box-shadow:0 0 0 14px rgba(31,93,58,0);} }
+  .etat { font-size:18px; color:var(--doux); margin:0; text-align:center; min-height:1.3em; }
+  .etat.alerte { color:var(--rouge); font-weight:700; }
+  .transcrit { min-height:90px; font-size:21px; line-height:1.4; background:#fff; border-radius:14px; padding:14px; border:2px solid #d9ccbd; white-space:pre-wrap; }
+  .transcrit:empty::before { content:"Votre réponse s'affichera ici, pendant que vous parlez…"; color:#8f8178; }
+  textarea { width:100%; min-height:120px; font-size:20px; line-height:1.4; padding:14px; border:2px solid var(--vert); border-radius:14px; background:#fff; font-family:inherit; }
+  .lien { background:none; border:0; color:var(--vert); font-size:18px; text-decoration:underline; padding:10px 6px; min-height:48px; cursor:pointer; }
+  .rangee { display:flex; gap:10px; }
+  .rangee.liens { justify-content:space-between; flex-wrap:wrap; }
+  .btn { flex:1; padding:15px; min-height:52px; font-size:18px; font-weight:700; border-radius:14px; border:2px solid var(--vert); background:#fff; color:var(--vert); cursor:pointer; text-align:center; text-decoration:none; }
+  .btn.plein { background:var(--vert); color:#fff; }
+  .recap div { background:#fff; border-radius:12px; padding:12px 14px; font-size:18px; margin-top:8px; }
+  .recap b { display:block; margin-bottom:4px; }
+  .ok { font-size:20px; color:var(--vert); font-weight:800; margin:0; }
+  .ok.attention { color:#8a4b00; }
+  /* Questions à toucher */
+  .aide { font-size:18px; color:var(--doux); margin:0; }
+  .choix { display:flex; flex-direction:column; gap:10px; }
+  .opt { display:block; width:100%; text-align:left; padding:16px 18px; min-height:52px; font-size:19px; line-height:1.3; border:2px solid #cdbfae; background:#fff; color:var(--encre); border-radius:14px; cursor:pointer; }
+  .opt.oui { border-color:var(--vert); background:#e3efe7; font-weight:700; }
+  .opt.oui::before { content:"✓ "; color:var(--vert); }
+  .ligne { background:#fff; border-radius:14px; padding:12px; border:1px solid #e3d8cb; }
+  .ligne > b { display:block; font-size:19px; margin-bottom:8px; }
+  .ligne .petit { display:block; font-size:18px; color:var(--doux); margin-bottom:4px; }
+  .ligne.profil .choix { flex-direction:row; flex-wrap:wrap; gap:8px; }
+  .ligne.profil .opt { width:auto; flex:1 1 140px; padding:12px; font-size:18px; text-align:center; }
+  .ligne.carte { border:2px solid var(--vert); }
+  .ecoute-btn { align-self:flex-start; flex:0 0 auto; }
+  .pres-texte { font-size:21px; line-height:1.45; background:#fff; border-radius:16px; padding:18px; border-left:6px solid var(--vert); margin:0; }
+  .toast { position:fixed; left:16px; right:16px; bottom:calc(96px + env(safe-area-inset-bottom)); margin:0 auto; max-width:520px; background:var(--rouge); color:#fff; font-size:19px; font-weight:700; padding:14px 16px; border-radius:14px; text-align:center; box-shadow:0 6px 24px rgba(0,0,0,.35); z-index:10; }
+  .toast:empty { display:none; }
+  #c-etat.toast { color:#fff; }
+  @media (prefers-reduced-motion: reduce) { .micro.ecoute { animation:none; } }
+</style>
+</head>
+<body>
+
+<!-- 1. Accueil -->
+<section class="ecran actif" id="e-accueil">
+  <div class="scene"><img src="../v/affiche.jpg" alt=""></div>
+  <div class="bas">
+    <h1 class="titre">Le questionnaire de Noël</h1>
+    <p class="sous">Environ 15 minutes. D'abord des questions en vidéo : vous appuyez sur le bouton rouge et vous parlez, c'est écrit tout seul (vous pouvez aussi écrire). Ensuite quelques questions à toucher. Montez le son 🔊</p>
+    <input type="text" id="prenom" placeholder="Votre prénom (facultatif)" aria-label="Votre prénom (facultatif)" autocomplete="given-name" maxlength="30">
+    <button class="gros" id="commencer">▶ Commencer</button>
+    <label class="mesure" id="mesure-l"><input type="checkbox" id="mesure"> <span>J'accepte que la page envoie, <b>sans mes réponses ni mon prénom</b>, la dernière question atteinte et le temps passé, pour savoir où les gens s'arrêtent. (Facultatif.)</span></label>
+    <button class="discret" id="nouvelle" hidden>👤 Nouvelle personne : effacer les réponses de ce téléphone</button>
+    <details class="rgpd">
+      <summary>🔒 Vos réponses : qui les reçoit, pourquoi, combien de temps</summary>
+      <p><b>Qui :</b> Frédéric Broquère, pour un nouveau projet (présenté à la fin du questionnaire).</p>
+      <p><b>Pourquoi :</b> comprendre vos besoins pour améliorer le projet. Rien n'est vendu ni donné à personne.</p>
+      <p><b>Où :</b> vos réponses passent par un serveur hébergé chez Cloudflare (société américaine), puis arrivent par mail chez Frédéric.</p>
+      <p id="rgpd-duree"></p>
+      <p><b>Sur quelle base :</b> votre accord. Vous répondez si vous le voulez, vous pouvez passer une question ou arrêter à tout moment.</p>
+      <p><b>Vos droits :</b> voir, corriger ou effacer vos réponses. L'adresse pour le demander vous est donnée à la fin du questionnaire, avec la référence de vos réponses. Vous pouvez aussi faire une réclamation auprès de la CNIL (cnil.fr).</p>
+      <p><b>Copies par WhatsApp ou par mail :</b> si vous en envoyez une à la fin, elle arrive sur le téléphone ou dans la boîte mail de Frédéric (WhatsApp appartient à la société Meta). Frédéric efface ces copies dans le même délai.</p>
+      <p><b>Le prénom est facultatif.</b> Si vous dictez : dans Chrome, votre voix passe par Google pour être écrite ; sur iPhone (Safari), elle passe par Apple. Dans les autres cas, la dictée se fait dans le téléphone, ou vous écrivez.</p>
+      <p><b>Le temps passé</b> sur chaque question est joint à vos réponses quand vous les envoyez.</p>
+      <p><b>Sur ce téléphone :</b> vos réponses sont gardées pour reprendre plus tard. Elles sont effacées quand le serveur confirme les avoir reçues, quand vous touchez « Effacer », ou à la première ouverture de cette page après 30 jours.</p>
+    </details>
+  </div>
+</section>
+
+<!-- 2. Vidéo (intro, questions, merci) -->
+<section class="ecran" id="e-video">
+  <div class="scene"><video id="lecteur" playsinline preload="auto"></video></div>
+  <span class="compteur" id="compteur"></span>
+  <button class="vbtn" id="v-retour">← Retour</button>
+  <button class="vbtn" id="v-passer">Passer la vidéo →</button>
+  <p id="v-texte" hidden></p>
+  <button class="jouer" id="jouer">▶ Regarder</button>
+</section>
+
+<!-- 3. Réponse -->
+<section class="ecran" id="e-reponse">
+  <div class="feuille"><div>
+    <span class="num" id="num"></span>
+    <div class="barre" role="progressbar" aria-label="Avancement" aria-valuemin="0" aria-valuemax="17"><i id="progres"></i></div>
+    <p class="question" id="question" tabindex="-1" aria-live="polite"></p>
+    <button class="gros micro" id="micro">🎤 Appuyez et parlez</button>
+    <p class="etat" id="etat" role="status" aria-live="polite"></p>
+    <div class="transcrit" id="transcrit" aria-label="Votre réponse"></div>
+    <textarea id="saisie" hidden placeholder="Écrivez votre réponse ici…" aria-label="Votre réponse écrite"></textarea>
+    <div class="rangee" id="avant">
+      <button class="btn" id="ecrire">✏️ Écrire ma réponse</button>
+      <button class="btn" id="passer">Passer →</button>
+    </div>
+    <div id="apres" hidden>
+      <button class="gros vert" id="suivant" style="width:100%">Question suivante →</button>
+      <div class="rangee" style="margin-top:10px">
+        <button class="btn" id="corriger">✏️ Corriger</button>
+        <button class="btn" id="completer">🎤 Compléter</button>
+      </div>
+    </div>
+    <div class="rangee liens">
+      <button class="lien" id="r-retour">← Question précédente</button>
+      <button class="lien" id="revoir">↺ Revoir la vidéo</button>
+    </div>
+  </div></div>
+</section>
+
+<!-- 3 bis. Présentation neutre -->
+<section class="ecran" id="e-pres">
+  <div class="feuille"><div>
+    <span class="num" id="pres-num">Deuxième partie</span>
+    <p class="question" id="pres-titre" tabindex="-1">Maintenant, imaginez…</p>
+    <p class="pres-texte" id="pres-texte"></p>
+    <button class="btn ecoute-btn" id="pres-ecouter">🔊 Écouter</button>
+    <button class="gros vert" id="pres-suivant" style="width:100%">Continuer →</button>
+    <button class="lien" id="pres-retour">← Revenir à la question précédente</button>
+  </div></div>
+</section>
+
+<!-- 3 ter. Questions à toucher -->
+<section class="ecran" id="e-choix">
+  <div class="feuille"><div>
+    <span class="num" id="c-num"></span>
+    <div class="barre" role="progressbar" aria-label="Avancement" aria-valuemin="0" aria-valuemax="17"><i id="c-progres"></i></div>
+    <p class="question" id="c-question" tabindex="-1" aria-live="polite"></p>
+    <p class="aide" id="c-aide"></p>
+    <button class="btn ecoute-btn" id="c-ecouter">🔊 Réécouter la question</button>
+    <div id="c-zone"></div>
+    <button class="gros vert" id="c-suivant" style="width:100%">Question suivante →</button>
+    <button class="lien" id="c-retour">← Revenir à la question précédente</button>
+  </div></div>
+</section>
+<p class="toast" id="c-etat" role="status" aria-live="assertive"></p>
+<p id="annonce" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)"></p>
+
+<!-- 4. Fin -->
+<section class="ecran" id="e-fin">
+  <div class="feuille"><div>
+    <p class="question">Merci 🎄</p>
+    <div><p class="ok" id="envoi" aria-live="polite">Envoi de vos réponses à Frédéric…</p>
+    <p class="etat" id="envoi-detail" aria-live="polite"></p></div>
+    <button class="gros vert" id="renvoyer" hidden>↻ Renvoyer maintenant</button>
+    <p class="etat" id="copie-titre">Pour être sûr qu'il les reçoive, envoyez-lui aussi une copie :</p>
+    <p class="etat" id="wa-aide" hidden>WhatsApp s'ouvre : choisissez Frédéric dans vos contacts, puis envoyez.</p>
+    <a class="gros wa" id="wa" target="_blank" rel="noopener">📱 Envoyer par WhatsApp</a>
+    <div class="rangee">
+      <a class="btn" id="mail">✉️ Par mail</a>
+      <button class="btn" id="copier">📋 Copier</button>
+    </div>
+    <div class="recap" id="recap"></div>
+    <p class="etat" id="rgpd-fin"></p>
+    <button class="btn" id="effacer">🗑 Effacer mes réponses de ce téléphone</button>
+    <button class="btn" id="nouvelle2">👤 Nouvelle personne</button>
+  </div></div>
+</section>
+
+<script>
+{
+const QUESTIONS = [
+  "Qu'est-ce qui vous fait perdre le plus de temps ou d'énergie en ce moment ?",
+  "Avez-vous déjà reçu un faux mail, un faux SMS ou un faux appel pour vous soutirer de l'argent ?",
+  "Quel est le dernier oubli qui vous a embêté ?",
+  "Chez vous, qui s'occupe des papiers, et qui vous dépanne quand ça coince ?",
+  "Que payez-vous chaque mois en abonnements ou en services ?",
+  "Avez-vous arrêté, ou voulu arrêter, l'un de ces abonnements ou services ? Pourquoi ?",
+  "Si vous pouviez changer une seule chose pour vous simplifier la vie, qu'est-ce que ce serait ? Et si vous en avez deux ou trois, dites-les aussi.",
+  "Qu'est-ce qui vous complique le plus la vie avec votre téléphone ou votre ordinateur ?",
+  "Racontez-nous la dernière fois qu'un papier ou une démarche vous a posé problème.",
+  "Si vous aviez un assistant qui s'occupe de vos papiers, de vos démarches, de vos soucis d'informatique et de votre sécurité, est-ce que ça changerait votre vie ? Dites-nous aussi pourquoi."
+];
+const COURT = ["Perte de temps", "Arnaques reçues", "Dernier oubli", "Qui fait les papiers", "Abonnements payés", "Abonnements arrêtés", "Changer une chose", "Téléphone / ordinateur", "Démarche difficile", "Ça changerait votre vie ?"];
+// ce que la vidéo ne dit pas : affiché à l'écran pendant la vidéo
+const COMPLEMENT = { 6: "Et si vous en avez deux ou trois, dites-les aussi.", 9: "Dites-nous aussi pourquoi." };
+const VIDEO = i => "../v/q" + String(i).padStart(2, "0") + ".mp4";   // 0 intro, 1..10 questions, 11 merci
+const BASE = "https://majorveil-serveur.broquere-frederic.workers.dev";
+const SERVEUR = BASE + "/avis";
+const MAX_HEURE = 5;                     // le serveur actuel accepte 5 envois par heure et par connexion
+const CLE = "questionnaire-noel-v4";
+// Réglages en attente du oui de Frédéric : faciles à changer ici
+const CONSERVATION_MOIS = 12;                     // durée de conservation proposée (le serveur corrigé efface tout seul)
+const CONTACT = "pilotes@majorveil.fr";           // adresse pour les copies par mail et pour les droits (proposée)
+const WHATSAPP = "";                              // numéro WhatsApp de Frédéric au format 33612345678 ; vide = la personne choisit le contact
+const $ = id => document.getElementById(id);
+
+const neuf = () => ({ prenom: "", reponses: QUESTIONS.map(() => ""), index: 0, pas: 0, choix: {}, ordre: {}, sous: {}, envoye: false, id: Math.random().toString(36).slice(2, 9), idMesure: Math.random().toString(36).slice(2, 12), mesureOK: false, cree: Date.now(), temps: {}, debut: 0 });
+let etat = neuf();
+const effacerTout = () => { try { localStorage.removeItem(CLE); } catch (e) {} };
+if (location.hash === "#recommencer") { effacerTout(); history.replaceState(null, "", location.pathname); }
+try { const s = JSON.parse(localStorage.getItem(CLE) || "null"); if (s && Array.isArray(s.reponses)) etat = Object.assign(neuf(), s); } catch (e) {}
+if (Date.now() - (etat.cree || 0) > 30 * 864e5) { effacerTout(); etat = neuf(); }   // gardé 30 jours au plus sur le téléphone
+etat.sous = etat.sous || {}; etat.choix = etat.choix || {}; etat.ordre = etat.ordre || {}; etat.temps = etat.temps || {};
+if (!etat.idMesure || etat.idMesure === etat.id) etat.idMesure = Math.random().toString(36).slice(2, 12);   // identifiant de mesure distinct de la référence des réponses
+$("rgpd-duree").innerHTML = "<b>Combien de temps :</b> " + CONSERVATION_MOIS + " mois au plus sur le serveur, puis effacement automatique ; Frédéric efface aussi les copies reçues par mail dans le même délai.";
+function rgpdFin() {   // l'adresse de contact n'apparaît qu'à la fin, après les questions
+  const pr = $("rgpd-fin"); pr.textContent = "🔒 Pour voir, corriger ou effacer vos réponses (référence " + etat.id + "), écrivez à ";
+  const a = document.createElement("a"); a.href = "mailto:" + CONTACT; a.textContent = CONTACT; a.style.color = "var(--vert)"; a.style.fontWeight = "700"; pr.appendChild(a);
+  pr.appendChild(document.createTextNode(". Réclamation possible auprès de la CNIL (cnil.fr)."));
+}
+const garder = () => { if (etat.efface) return; try { localStorage.setItem(CLE, JSON.stringify(etat)); } catch (e) {} };
+
+/* ---------- Un seul passage par geste : un double toucher ne saute plus de question ---------- */
+let dernierClic = { t: -1e9, x: -99, y: -99 };
+document.addEventListener("click", e => {
+  if (!e.target.closest || !e.target.closest("button,a,summary")) return;
+  const t = performance.now();
+  if (e.detail && t - dernierClic.t < 500 && Math.hypot(e.clientX - dernierClic.x, e.clientY - dernierClic.y) < 45) { e.stopImmediatePropagation(); e.preventDefault(); return; }
+  if (e.detail) dernierClic = { t, x: e.clientX, y: e.clientY };
+}, true);
+const nav = fn => { let der = -1e9; return (...a) => { const t = performance.now(); if (t - der < 500) return; der = t; return fn(...a); }; };   // chaque action : une fois par demi-seconde (double Entrée au clavier)
+
+const montrer = (id, aussi) => {
+  const avant = [...document.querySelectorAll(".ecran.actif")].map(e => e.id).join();
+  document.querySelectorAll(".ecran").forEach(e => e.classList.toggle("actif", e.id === id || e.id === aussi));
+  $("e-video").classList.toggle("fond", aussi === "e-video");
+  if (avant !== [id, aussi].filter(Boolean).join()) haut();
+  $("c-etat").textContent = "";
+};
+const haut = () => { document.querySelectorAll(".feuille").forEach(f => f.scrollTop = 0); window.scrollTo(0, 0); };
+const focusQuestion = id => setTimeout(() => { const q = $(id); if (q && q.offsetParent !== null && !(document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName))) try { q.focus({ preventScroll: true }); } catch (e) {} }, 60);
+let minuteToast = null;
+const toastDoux = t => { const a = $("annonce"); if (a) { a.textContent = ""; setTimeout(() => a.textContent = t, 30); } };
+const toast = t => { $("c-etat").textContent = t; clearTimeout(minuteToast); minuteToast = setTimeout(() => $("c-etat").textContent = "", 4000); };
+
+/* ---------- Deuxième partie : questions à toucher ---------- */
+const PRESENTATION = "Un assistant numérique qui pourrait, selon vos autorisations, vous aider à gérer vos démarches, rechercher des économies et des droits, organiser vos informations et signaler des risques. Certaines actions pourraient être préparées ou réalisées pour vous, lorsque c'est possible.";
+const AUCUN = "Aucun", NSP = "Je ne sais pas";
+const SERVICES = ["Rechercher les aides et remboursements auxquels j'ai droit", "Optimiser mes contrats et mes dépenses", "Gérer mes mails et mes documents", "Mon agenda et mes rappels", "M'aider dans mes démarches", "Me protéger des arnaques", "M'aider avec mon téléphone ou mon ordinateur", "M'aider en cas d'urgence", "Autre"];
+const NIVEAUX = ["Je ne délègue pas", "M'informer seulement", "Préparer, je valide", "Le faire après mon accord, à chaque fois", "Le faire tout seul dans ce que j'ai autorisé (je peux retirer l'accord)"];
+const SOURCES = ["Mes mails", "Des documents que je choisis", "Des dossiers que j'autorise", "Mon agenda", "Mes notifications", "Ma localisation", "Mes données de santé", "Mes données bancaires"];
+const ACCES = ["Jamais", "De temps en temps", "Accès limité, que je peux retirer"];
+const lignesServices = () => (etat.choix.services || []).filter(x => SERVICES.includes(x));
+const CHOIX = [
+  { cle: "services", court: "Services utiles", type: "multi", q: "Quels services utiliseriez-vous vraiment, même de temps en temps ?", aide: "Touchez tout ce qui vous concerne.", options: SERVICES, fin: [AUCUN, NSP] },
+  { cle: "delegation", court: "Délégation", type: "matrice", q: "Pour chacun de ces services, jusqu'où accepteriez-vous de déléguer ?", aide: "Une réponse par service. Les actions sensibles restent toujours soumises à la loi.", unite: "Service", lignes: lignesServices, colonnes: NIVEAUX, fin: [NSP] },
+  { cle: "acces", court: "Accès aux informations", type: "matrice", q: "À quelles informations accepteriez-vous de donner accès à cet assistant ?", aide: "Une réponse par information. Aucun accès à la banque ne serait obligatoire.", unite: "Information", lignes: () => SOURCES, colonnes: ACCES, fin: [NSP] },
+  { cle: "intervention", court: "Façon d'intervenir", type: "un", q: "Comment souhaiteriez-vous que cet assistant intervienne ?", aide: "Un seul choix.", options: ["Uniquement quand je le lui demande", "Tout seul, pour les sujets importants", "Un résumé régulier, et les urgences à part", "Des interventions régulières, que je règle moi-même"], fin: ["Aucune intervention", NSP] },
+  { cle: "freins", court: "Freins", type: "multi", max: 3, q: "Qu'est-ce qui pourrait vous empêcher de l'utiliser ?", aide: "Trois choix au maximum.", options: ["La confidentialité de mes données", "Les erreurs", "La peur de perdre le contrôle", "Trop de notifications", "La difficulté à l'utiliser", "Le prix", "Je préfère parler à une personne", "Je n'en vois pas l'utilité", "Autre"], fin: ["Aucun frein", NSP] },
+  { cle: "parler", court: "Façon de communiquer", type: "multi", max: 2, q: "Comment préféreriez-vous communiquer avec cet assistant ?", aide: "Deux choix au maximum.", options: ["En lui parlant, à la voix", "En écrivant", "Avec de gros boutons simples", "Avec l'aide d'une personne si besoin", "Autre"], fin: [NSP] },
+  { cle: "intention", court: "L'utiliseriez-vous", type: "un", ordonne: true, raison: true, q: "Si cet assistant existait, l'utiliseriez-vous ?", aide: "Un seul choix, puis dites-nous pourquoi si vous voulez.", options: ["Certainement", "Probablement", "Peut-être", "Probablement pas", "Certainement pas"], fin: [NSP] }
+];
+const PROFIL = { cle: "profil", court: "Profil", type: "profil", q: "Pour finir, quelques mots sur vous (facultatif)", aide: "Vous pouvez passer cette page : touchez « Terminer »." };
+const PROFIL_Q = {
+  "Votre âge": ["Moins de 30 ans", "30 à 44 ans", "45 à 59 ans", "60 à 74 ans", "75 ans et plus"],
+  "Votre foyer": ["Seul(e)", "En couple sans enfant à la maison", "En couple avec enfants", "Seul(e) avec enfants", "Autre"],
+  "Votre activité": ["En activité", "À la retraite", "En recherche d'emploi", "Étudiant(e)", "Autre"],
+  "Où vous habitez": ["Grande ville", "Ville moyenne ou petite", "À la campagne"],
+  "À l'aise avec le numérique ?": ["Très à l'aise", "Plutôt à l'aise", "Pas très à l'aise", "Pas du tout"]
+};
+// options mélangées une fois par personne ; « Autre » à la fin, puis « Aucun… » et « Je ne sais pas » en tout dernier
+function melange(cle, liste) {
+  if (!etat.ordre[cle] || etat.ordre[cle].length !== liste.length) {
+    const a = liste.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    const autre = a.indexOf("Autre"); if (autre >= 0) { a.splice(autre, 1); a.push("Autre"); }
+    etat.ordre[cle] = a; garder();
+  }
+  return etat.ordre[cle];
+}
+const libelle = (cle, o) => o === "Autre" && etat.choix[cle + "_autre"] ? "Autre : " + etat.choix[cle + "_autre"] : o;
+function nettoyer() {   // plus de réponses orphelines quand on change les services
+  const d = etat.choix.delegation; if (!d) return;
+  const ok = lignesServices(); Object.keys(d).forEach(k => { if (!ok.includes(k)) delete d[k]; });
+}
+
+/* ---------- Le parcours : 9 questions à la voix (la plus ouverte d'abord), la présentation, 7 questions à toucher, la question 17 à la voix, le profil ---------- */
+const ORDRE_VOIX = [6, 0, 1, 2, 3, 4, 5, 7, 8];
+const ETAPES = [];
+ORDRE_VOIX.forEach(i => ETAPES.push({ t: "voix", i }));
+ETAPES.push({ t: "pres" });
+CHOIX.forEach((c, k) => ETAPES.push({ t: "choix", k }));
+ETAPES.push({ t: "voix", i: 9 });
+ETAPES.push({ t: "profil" });
+const NB_Q = ETAPES.filter(e => e.t === "voix" || e.t === "choix").length;   // 17
+function numero(pas) { let n = 0; for (let p = 0; p <= pas; p++) if (ETAPES[p].t === "voix" || ETAPES[p].t === "choix") n++; return n; }
+let arriere = false;
+function etape(pas, enArriere) {
+  arriere = !!enArriere;
+  if (pas < 0) { arreter(); taire(); return accueil(); }
+  nettoyer();
+  if (pas < ETAPES.length && etat.texteFige) delete etat.texteFige;   // on revient corriger : le texte sera recalculé à la fin
+  chrono(pas);
+  etat.pas = pas; garder();
+  const e = ETAPES[pas];
+  if (!e) return finir();
+  if (e.t === "voix") return poserQuestion(e.i);
+  arreter(); taire();
+  if (e.t === "pres") return presentation();
+  const c = e.t === "choix" ? CHOIX[e.k] : PROFIL;
+  if (c.type === "matrice") etat.sous[c.cle] = enArriere ? Math.max(0, c.lignes().length - 1) : 0;
+  return afficherChoix(c, pas);
+}
+/* ---------- Mesure anonyme : temps par question et dernière question atteinte (sans les réponses) ---------- */
+function chrono(pas) {
+  const t = Date.now();
+  if (!etat.debut) etat.debut = t;
+  if (etat.pasChrono != null && etat.pasChrono < ETAPES.length && etat.tChrono && !document.hidden) etat.temps[etat.pasChrono] = (etat.temps[etat.pasChrono] || 0) + Math.min(1800, Math.round((t - etat.tChrono) / 1000));
+  etat.pasChrono = pas; etat.tChrono = t;
+}
+const dureeTotale = () => Object.entries(etat.temps || {}).filter(([p]) => +p < ETAPES.length).reduce((a, [, b]) => a + b, 0);
+function signalerProgres(fini) {   // un petit signal, seulement quand on quitte la page ou à la fin : la dernière question atteinte et le temps passé
+  if (!etat.debut || etat.efface || !etat.mesureOK) return;   // seulement avec l'accord coché à l'accueil
+  const n = fini ? NB_Q : (etat.pas >= ETAPES.length ? NB_Q : numero(Math.min(etat.pas, ETAPES.length - 1)));
+  const cle = (fini ? "fin" : "q" + n);
+  if (etat.progresSignale === cle) return;
+  try { if (navigator.sendBeacon && navigator.sendBeacon(BASE + "/avis-progres", JSON.stringify({ id: etat.idMesure, question: n, total: NB_Q, secondes: dureeTotale(), fini: !!fini }))) { etat.progresSignale = cle; garder(); } } catch (e) {}
+}
+document.addEventListener("visibilitychange", () => {
+  if (etat.pasChrono == null || etat.efface) return;   // rien de commencé dans cette page : on ne touche pas au téléphone
+  if (etat.pasChrono >= ETAPES.length) return;   // questionnaire fini : le temps ne compte plus (le texte envoyé ne doit plus changer)
+  if (document.hidden) { if (etat.tChrono) etat.temps[etat.pasChrono] = (etat.temps[etat.pasChrono] || 0) + Math.min(1800, Math.round((Date.now() - etat.tChrono) / 1000)); etat.tChrono = 0; garder(); if ((etat.pas || 0) < ETAPES.length) signalerProgres(false); }
+  else etat.tChrono = Date.now();
+});
+const suivante = () => etape((etat.pas || 0) + 1);
+const precedente = () => etape((etat.pas || 0) - 1, true);
+
+/* voix de synthèse pour les questions sans vidéo */
+const voixFr = () => { const l = "speechSynthesis" in window ? speechSynthesis.getVoices() : []; return l.find(x => /^fr[-_]FR$/i.test(x.lang)) || l.find(x => /^fr/i.test(x.lang)) || null; };
+if ("speechSynthesis" in window) speechSynthesis.getVoices();
+// Voix enregistrées (mêmes voix que les vidéos, tournées dans Flow) : mettre ici le fichier de chaque question quand il existe ; vide = voix de synthèse du téléphone.
+const VOIX = { pres: "", services: "", delegation: "", acces: "", intervention: "", freins: "", parler: "", intention: "", profil: "" };
+const lecteurVoix = new Audio(); lecteurVoix.preload = "none";
+function lire(t, cle) {
+  const src = cle && VOIX[cle];
+  if (src) { taire(); try { lecteurVoix.src = src; lecteurVoix.currentTime = 0; const pr = lecteurVoix.play(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) {} return; }   // jamais bloquant : si le son est coupé, la question reste écrite
+  if (!("speechSynthesis" in window) || !voixFr()) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = "fr-FR"; u.rate = .95; u.voice = voixFr(); speechSynthesis.speak(u); } catch (e) {} }
+function taire() { try { lecteurVoix.pause(); } catch (e) {} try { if ("speechSynthesis" in window) speechSynthesis.cancel(); } catch (e) {} }
+
+function presentation() {
+  montrer("e-pres");
+  $("pres-texte").textContent = PRESENTATION;
+  focusQuestion("pres-titre");
+  lire("Maintenant, imaginez. " + PRESENTATION, "pres");
+}
+$("pres-ecouter").onclick = () => lire("Maintenant, imaginez. " + PRESENTATION, "pres");
+$("pres-suivant").onclick = nav(() => { taire(); suivante(); });
+$("pres-retour").onclick = nav(() => { taire(); precedente(); });
+
+function afficherChoix(c, pas) {
+  const prof = c.type === "profil", mat = c.type === "matrice";
+  const lignes = mat ? c.lignes() : [];
+  const k = mat ? Math.min(Math.max(0, etat.sous[c.cle] || 0), Math.max(0, lignes.length - 1)) : 0;
+  const nouveau = afficherChoix.vue !== pas + ":" + k;
+  afficherChoix.vue = pas + ":" + k;
+  montrer("e-choix");
+  if (nouveau) { haut(); focusQuestion("c-question"); }
+  $("c-num").textContent = prof ? "Pour finir" : "Question " + numero(pas) + " sur " + NB_Q;
+  $("c-progres").style.width = (prof ? 100 : numero(pas) / NB_Q * 100) + "%"; $("c-progres").parentElement.setAttribute("aria-valuenow", prof ? NB_Q : numero(pas));
+  $("c-question").textContent = c.q; $("c-aide").textContent = c.aide || "";
+  const dernierCarte = !mat || k >= lignes.length - 1;
+  $("c-suivant").textContent = prof ? "Terminer →" : !dernierCarte ? c.unite + " suivant" + (c.unite === "Information" ? "e" : "") + " →" : "Question suivante →";
+  $("c-retour").textContent = mat && k > 0 ? "← " + c.unite + " précédent" + (c.unite === "Information" ? "e" : "") : "← Revenir à la question précédente";
+  const z = $("c-zone"); z.textContent = "";
+  const val = etat.choix[c.cle] ?? (c.type === "un" ? "" : (c.type === "multi" ? [] : {}));
+  const bouton = (txt, on, clic, aff) => { const b = document.createElement("button"); b.type = "button"; b.className = "opt" + (on ? " oui" : ""); b.textContent = aff || txt; b.setAttribute("aria-pressed", on ? "true" : "false"); b.onclick = clic; return b; };
+  const champAutre = (cle, label) => {
+    const i = document.createElement("input"); i.type = "text"; i.maxLength = 120; i.placeholder = label || "Précisez (facultatif)"; i.setAttribute("aria-label", "Précisez « Autre » (facultatif)");
+    i.style.border = "2px solid var(--vert)"; i.value = etat.choix[cle + "_autre"] || "";
+    i.oninput = () => { etat.choix[cle + "_autre"] = i.value.slice(0, 120); garder(); };
+    return i;
+  };
+  if (c.type === "multi" || c.type === "un") {
+    const liste = (c.ordonne ? c.options : melange(c.cle, c.options)).concat(c.fin || []);
+    const box = document.createElement("div"); box.className = "choix";
+    liste.forEach(o => box.appendChild(bouton(o, c.type === "un" ? val === o : val.includes(o), () => {
+      let v = etat.choix[c.cle] ?? (c.type === "un" ? "" : []);
+      if (c.type === "un") { if (v === o && performance.now() - (afficherChoix.coche || 0) < 1200) return; v = v === o ? "" : o; afficherChoix.coche = performance.now(); }
+      else if ((c.fin || []).includes(o)) v = v.includes(o) ? [] : [o];            // « Aucun » / « Je ne sais pas » : seuls
+      else {
+        v = v.filter(x => !(c.fin || []).includes(x));
+        if (v.includes(o)) v = v.filter(x => x !== o);
+        else if (c.max && v.length >= c.max) { toast(c.max + " choix au maximum : touchez un choix déjà coché pour l'enlever."); return; }
+        else v = v.concat(o);
+      }
+      $("c-etat").textContent = "";
+      etat.choix[c.cle] = v; garder(); afficherChoix(c, pas);
+    })));
+    z.appendChild(box);
+    const coche = c.type === "un" ? [val] : val;
+    if (coche.includes("Autre")) z.appendChild(champAutre(c.cle));
+    if (c.raison) {
+      const t = document.createElement("textarea"); t.id = "c-raison"; t.maxLength = 1500; t.style.marginTop = "12px"; t.style.minHeight = "90px";
+      t.placeholder = "Pourquoi ? (facultatif) — vous pouvez aussi dicter avec le micro du clavier"; t.setAttribute("aria-label", "Pourquoi ? (facultatif)");
+      t.value = etat.choix[c.cle + "_raison"] || ""; t.oninput = () => { etat.choix[c.cle + "_raison"] = t.value; garder(); };
+      z.appendChild(t);
+    }
+  } else if (mat) {
+    if (!lignes.length) { $("c-aide").textContent = "Vous n'avez choisi aucun service à la question précédente : passez à la suite."; $("c-suivant").textContent = "Question suivante →"; }
+    else {
+      const l = lignes[k];
+      const d = document.createElement("div"); d.className = "ligne carte";
+      const p = document.createElement("span"); p.className = "petit"; p.textContent = c.unite + " " + (k + 1) + " sur " + lignes.length; d.appendChild(p);
+      const b = document.createElement("b"); b.textContent = libelle("services", l); d.appendChild(b);
+      const box = document.createElement("div"); box.className = "choix";
+      c.colonnes.concat(c.fin || []).forEach(o => box.appendChild(bouton(o, val[l] === o, () => {
+        if (performance.now() < (afficherChoix.verrou || 0)) { toast("La carte vient de changer : touchez à nouveau votre choix."); return; }   // un 2e toucher rapide ne répond pas à la carte suivante, et on le dit
+        const v = Object.assign({}, etat.choix[c.cle] || {});
+        const choisi = v[l] !== o;
+        if (choisi) v[l] = o; else delete v[l];
+        etat.choix[c.cle] = v; garder(); afficherChoix(c, pas);
+        if (choisi && k < lignes.length - 1) {   // carte suivante toute seule ; les touchers sont ignorés 0,5 s après son affichage (avec un message)
+          afficherChoix.verrou = performance.now() + 600 + 500;
+          setTimeout(() => {
+            if (afficherChoix.vue === pas + ":" + k && etat.pas === pas) { etat.sous[c.cle] = k + 1; garder(); afficherChoix(c, pas); toastDoux(c.unite + " " + (k + 2) + " sur " + lignes.length); }
+          }, 600);
+        }
+      })));
+      d.appendChild(box); z.appendChild(d);
+    }
+  } else {   // profil : tout sur une page, facultatif
+    Object.keys(PROFIL_Q).forEach(l => {
+      const d = document.createElement("div"); d.className = "ligne profil";
+      const b = document.createElement("b"); b.textContent = l; d.appendChild(b);
+      const box = document.createElement("div"); box.className = "choix";
+      PROFIL_Q[l].forEach(o => box.appendChild(bouton(o, val[l] === o, () => {
+        const v = Object.assign({}, etat.choix.profil || {});
+        if (v[l] === o) delete v[l]; else v[l] = o;
+        etat.choix.profil = v; garder(); afficherChoix(c, pas);
+      })));
+      d.appendChild(box);
+      if (val[l] === "Autre") d.appendChild(champAutre("profil_" + l));
+      z.appendChild(d);
+    });
+  }
+  if (afficherChoix.dejaLu !== pas) { afficherChoix.dejaLu = pas; lire(c.q, c.cle); }
+}
+$("c-ecouter").onclick = () => { const e = ETAPES[etat.pas]; lire(e.t === "profil" ? PROFIL.q : CHOIX[e.k].q, e.t === "profil" ? "profil" : CHOIX[e.k].cle); };
+const carteCourante = () => { const e = ETAPES[etat.pas]; return e && e.t === "choix" && CHOIX[e.k].type === "matrice" ? CHOIX[e.k] : null; };
+$("c-suivant").onclick = nav(() => {
+  taire(); const c = carteCourante();
+  if (c && (etat.sous[c.cle] || 0) < c.lignes().length - 1) { etat.sous[c.cle] = (etat.sous[c.cle] || 0) + 1; garder(); return afficherChoix(c, etat.pas); }
+  suivante();
+});
+$("c-retour").onclick = nav(() => {
+  taire(); const c = carteCourante();
+  if (c && (etat.sous[c.cle] || 0) > 0) { etat.sous[c.cle]--; garder(); return afficherChoix(c, etat.pas); }
+  precedente();
+});
+function resumeChoix(c) {
+  const v = (etat.choix || {})[c.cle];
+  if (c.cle === "delegation") nettoyer();
+  const vide = v === undefined || v === "" || (Array.isArray(v) && !v.length) || (typeof v === "object" && !Array.isArray(v) && !Object.keys(v).length);
+  let r;
+  if (vide) r = "(pas de réponse)";
+  else if (Array.isArray(v)) r = v.map(x => libelle(c.cle, x)).join(" ; ");
+  else if (typeof v === "object") r = Object.keys(v).map(k => (c.cle === "delegation" ? libelle("services", k) : k) + " : " + (c.cle === "profil" && v[k] === "Autre" ? libelle("profil_" + k, "Autre") : v[k])).join(" ; ");
+  else r = libelle(c.cle, v);
+  const raison = (etat.choix[c.cle + "_raison"] || "").trim();
+  if (c.raison && raison) r += " — pourquoi : " + raison;
+  return r;
+}
+
+/* ---------- Vidéos ---------- */
+const lecteur = $("lecteur");
+let apresVideo = null, avantVideo = null;
+function video(i, compteur, ensuite, avant) {
+  montrer("e-video");
+  $("compteur").textContent = compteur;
+  apresVideo = ensuite; avantVideo = avant;
+  const comp = i === 0 ? "Environ 15 minutes. Vous pouvez parler ou écrire, et passer une question." : i >= 1 && i <= 10 ? COMPLEMENT[i - 1] : null;
+  $("v-texte").hidden = !comp; $("v-texte").textContent = comp || "";
+  $("v-retour").hidden = !avant;
+  $("jouer").classList.remove("visible");
+  lecteur.src = VIDEO(i);
+  lecteur.setAttribute("aria-label", i === 0 ? "Vidéo d'introduction" : i >= 1 && i <= 10 ? "Vidéo de la question : " + QUESTIONS[i - 1] : "Vidéo de remerciement");
+  setTimeout(() => { try { ($("v-retour").hidden ? $("v-passer") : $("v-passer")).focus({ preventScroll: true }); } catch (e) {} }, 60);
+  const p = lecteur.play();
+  if (p && p.catch) p.catch(() => $("jouer").classList.add("visible"));   // lecture bloquée : un toucher suffit
+  const ensuiteVideo = i === 0 ? ORDRE_VOIX[0] + 1 : i + 1;
+  if (ensuiteVideo <= 11) { const l = document.createElement("link"); l.rel = "preload"; l.as = "video"; l.href = VIDEO(ensuiteVideo); document.head.appendChild(l); }
+}
+$("jouer").onclick = () => { $("jouer").classList.remove("visible"); lecteur.play().catch(() => $("jouer").classList.add("visible")); };
+lecteur.onclick = () => { if (lecteur.paused) $("jouer").onclick(); };
+lecteur.onended = () => { if (apresVideo) { const f = apresVideo; f(); } };
+$("v-passer").onclick = nav(() => { try { lecteur.pause(); } catch (e) {} if (apresVideo) apresVideo(); });
+$("v-retour").onclick = nav(() => { try { lecteur.pause(); } catch (e) {} if (avantVideo) avantVideo(); });
+
+/* ---------- Dans le navigateur d'une appli (WhatsApp, Claude…) : rouvrir dans Chrome, où la dictée Google est instantanée ---------- */
+const ANDROID = /Android/i.test(navigator.userAgent);
+const AVEC_DICTEE_GOOGLE = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+function lienChrome() {
+  const u = location.href.replace(/^https:\/\//, "").replace(/#.*$/, "");
+  return "intent://" + u + "#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=" + encodeURIComponent(location.href.replace(/#.*$/, "") + "#sanschrome") + ";end";
+}
+if (ANDROID && !AVEC_DICTEE_GOOGLE && location.hash !== "#sanschrome") {
+  const a = document.createElement("a");
+  a.href = lienChrome(); a.className = "gros vert"; a.textContent = "🎤 Ouvrir dans Chrome (dictée plus rapide)";
+  a.style.textDecoration = "none";
+  document.querySelector("#e-accueil .bas").insertBefore(a, $("commencer"));
+  $("commencer").textContent = "▶ Continuer ici";
+}
+
+/* ---------- Accueil, reprise, nouvelle personne ---------- */
+function accueil() {
+  montrer("e-accueil");
+  $("prenom").value = etat.prenom || "";
+  $("mesure").checked = !!etat.mesureOK;
+  const commence = (etat.pas || 0) > 0 || etat.reponses.some(Boolean) || Object.keys(etat.choix).length;
+  $("nouvelle").hidden = !commence;
+  if (commence && !ANDROID_CHROME_PROPOSE) $("commencer").textContent = (etat.pas || 0) >= ETAPES.length ? "▶ Revoir la fin" : "▶ Reprendre où j'en étais";
+}
+const ANDROID_CHROME_PROPOSE = ANDROID && !AVEC_DICTEE_GOOGLE && location.hash !== "#sanschrome";
+const nonConfirme = () => { const f = etat.file; const rien = !f || !f.statut; const repondu = etat.reponses.some(Boolean) || Object.keys(etat.choix).length; return repondu && (rien || f.statut.some(x => x !== "recu")); };
+function aConfirmer(btn, question, action) {   // deux touchers, sans fenêtre qui bloque
+  let arme = 0; const t0 = btn.textContent;
+  btn.onclick = () => {
+    if (Date.now() - arme < 6000) { arme = 0; btn.textContent = t0; action(); return; }
+    arme = Date.now(); btn.textContent = nonConfirme() ? "⚠️ Ces réponses ne sont pas confirmées comme reçues. Envoyez d'abord la copie WhatsApp ou mail. Touchez encore pour effacer quand même." : question;
+    setTimeout(() => { if (arme && Date.now() - arme >= 6000) { arme = 0; btn.textContent = t0; } }, 6100);
+  };
+}
+const repartirDeZero = () => { arreter(); taire(); etat.efface = true; effacerTout(); location.replace(location.pathname); };
+aConfirmer($("nouvelle"), "⚠️ Touchez encore pour tout effacer et recommencer", repartirDeZero);
+aConfirmer($("nouvelle2"), "⚠️ Touchez encore : tout effacer pour une nouvelle personne", repartirDeZero);
+aConfirmer($("effacer"), "⚠️ Touchez encore pour effacer de ce téléphone", () => { effacerTout(); etat.efface = true; $("effacer").textContent = "✅ Effacé de ce téléphone"; $("effacer").disabled = true; });
+
+$("mesure").onchange = () => { etat.mesureOK = $("mesure").checked; garder(); };
+$("commencer").onclick = nav(() => {
+  etat.prenom = $("prenom").value.replace(/[\r\n\t]+/g, " ").trim().slice(0, 30); garder();
+  preparerVosk();                                  // le micro se prépare pendant l'introduction
+  if (etat.pas > 0) return etape(etat.pas);
+  video(0, "Introduction", () => etape(0), () => accueil());
+});
+function poserQuestion(i) {
+  etat.index = i; garder();
+  arreter();
+  video(i + 1, "Question " + numero(etat.pas) + " sur " + NB_Q, () => repondre(i), () => { precedente(); });
+}
+function modeEcrire(message) {
+  arreter();
+  $("saisie").value = etat.reponses[etat.index] || "";
+  $("saisie").hidden = false; $("transcrit").hidden = true; $("micro").hidden = true; $("avant").hidden = true; $("apres").hidden = false;
+  $("completer").textContent = "🎤 Parler plutôt"; $("corriger").hidden = true; $("completer").hidden = !!etat.sansMicro;
+  if (message) dire(message, true); else dire("");
+  setTimeout(() => { try { $("saisie").focus({ preventScroll: true }); } catch (e) {} }, 50);
+}
+function repondre(i) {
+  montrer("e-reponse", "e-video");          // le couple, les chiennes et le chalet restent en fond
+  $("jouer").classList.remove("visible"); $("compteur").textContent = "";
+  try { lecteur.pause(); lecteur.currentTime = 1.2; } catch (e) {}   // une belle image du couple, pas la fin assombrie
+  $("num").textContent = "Question " + numero(etat.pas) + " sur " + NB_Q;
+  $("progres").style.width = (numero(etat.pas) / NB_Q * 100) + "%"; $("progres").parentElement.setAttribute("aria-valuenow", numero(etat.pas));
+  $("question").textContent = QUESTIONS[i];
+  $("transcrit").textContent = etat.reponses[i] || "";
+  $("transcrit").hidden = false; $("saisie").hidden = true;
+  $("suivant").textContent = etat.pas === ETAPES.length - 2 ? "Continuer →" : "Question suivante →";
+  $("corriger").hidden = false; $("completer").textContent = "🎤 Compléter"; $("completer").hidden = false;
+  dire("");
+  $("apres").hidden = true; $("micro").hidden = false; $("avant").hidden = false;
+  if (etat.reponses[i]) { $("micro").hidden = true; $("avant").hidden = true; $("apres").hidden = false; return; }   // déjà répondu : on montre la réponse
+  if (etat.sansMicro) return modeEcrire("Le micro n'est pas disponible : écrivez votre réponse, ou touchez « Question suivante ».");
+  if (etat.dicteeKO) return modeEcrire("La dictée ne marche pas ici : écrivez votre réponse. Vous pouvez réessayer avec « Parler plutôt ».");   // pas d'attente à chaque question
+  setTimeout(() => { if ($("e-reponse").classList.contains("actif") && !ecoute && $("saisie").hidden && etat.index === i) demarrer(); }, 300);   // le micro s'ouvre tout seul
+}
+function enregistrer(v, q = etat.index) { etat.reponses[q] = v; if (q === etat.index) { const t = $("transcrit"); t.textContent = v; t.scrollTop = t.scrollHeight; } garder(); }
+const garderSaisie = () => { if (!$("saisie").hidden) enregistrer($("saisie").value.trim()); };
+$("revoir").onclick = nav(() => { garderSaisie(); poserQuestion(etat.index); });
+$("suivant").onclick = nav(() => { arreter(); garderSaisie(); suivante(); });
+$("passer").onclick = nav(() => { arreter(); garderSaisie(); suivante(); });
+$("r-retour").onclick = nav(() => { arreter(); garderSaisie(); precedente(); });
+$("ecrire").onclick = () => modeEcrire();
+$("corriger").onclick = () => modeEcrire();
+$("saisie").oninput = () => { etat.reponses[etat.index] = $("saisie").value; garder(); };
+
+/* ---------- Dictée : le texte s'écrit pendant qu'on parle ----------
+   1) la dictée de Chrome si elle existe ; 2) sinon la dictée intégrée à la page (Vosk, dans le téléphone) ; 3) sinon on écrit. */
+const Reco = window.SpeechRecognition || window.webkitSpeechRecognition;
+let ecoute = false, base = "", reco = null, session = 0;
+let vosk = { modele: null, enCours: null, flux: null, ctx: null, noeud: null, rec: null };
+
+function preparerVosk() {
+  if (vosk.modele || vosk.enCours || Reco || etat.sansMicro) return vosk.enCours;
+  vosk.enCours = new Promise((ok, ko) => {
+    const s = document.createElement("script"); s.src = "../vosk.js";
+    s.onload = async () => { try { vosk.modele = await Vosk.createModel(new URL("../modele-fr.tar.gz", location.href).href); ok(vosk.modele); } catch (e) { ko(e); } };
+    s.onerror = ko; document.head.appendChild(s);
+  });
+  vosk.enCours.catch(() => { vosk.enCours = null; });
+  return vosk.enCours;
+}
+
+function bouton(actif) {
+  ecoute = actif;
+  $("micro").classList.toggle("ecoute", actif);
+  $("micro").textContent = actif ? "✅ J'ai fini de répondre" : "🎤 Appuyez et parlez";
+  $("avant").hidden = actif || !$("apres").hidden || !$("saisie").hidden;
+}
+function dire(t, alerte) { $("etat").textContent = t; $("etat").className = alerte ? "etat alerte" : "etat"; }
+function micoIndisponible() {
+  etat.sansMicro = true; garder();
+  modeEcrire("Le micro n'est pas disponible : écrivez votre réponse ci-dessous, ou touchez « Question suivante ».");
+}
+
+async function demarrer() {
+  if (!$("saisie").hidden) { enregistrer($("saisie").value.trim()); $("saisie").hidden = true; $("transcrit").hidden = false; }
+  $("apres").hidden = true; $("micro").hidden = false; $("avant").hidden = false;
+  base = (etat.reponses[etat.index] || "").trim(); if (base) base += " ";
+  if (Reco) return demarrerChrome();
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return micoIndisponible();
+  dire("Préparation du micro…");
+  const ici = etat.index;
+  try {
+    const flux = (vosk.flux && vosk.flux.active) ? vosk.flux : await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } });
+    vosk.flux = flux;
+    if (!vosk.modele) { dire("Préparation de la dictée, quelques secondes…"); await preparerVosk(); }
+    if (etat.index !== ici || !$("e-reponse").classList.contains("actif") || !$("saisie").hidden) { if (!ecoute && vosk.flux) {} return; }
+    let ctx;
+    try { ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 }); }
+    catch (e) { ctx = new (window.AudioContext || window.webkitAudioContext)(); }
+    const rec = new vosk.modele.KaldiRecognizer(ctx.sampleRate);
+    const q = etat.index, ma = ++session;
+    let b = base;                                  // texte propre à cette écoute
+    rec.on("partialresult", m => { if (ma !== session) return; const p = m.result.partial; if (p) enregistrer((b + p).trim(), q); });
+    rec.on("result", m => { const t = m.result.text; if (t) b = b + t + " "; if (ma === session || rec.__fin) enregistrer(b.trim(), q); if (rec.__fin && rec.__ok) { const f = rec.__ok; rec.__ok = null; f(); } });
+    const src = ctx.createMediaStreamSource(flux);
+    const noeud = ctx.createScriptProcessor(2048, 1, 1);
+    noeud.onaudioprocess = ev => { try { rec.acceptWaveform(ev.inputBuffer); } catch (e) {} };
+    src.connect(noeud); noeud.connect(ctx.destination);
+    Object.assign(vosk, { ctx, noeud, rec });
+    bouton(true); dire("🎤 Je vous écoute… parlez, puis touchez « J'ai fini ».");
+  } catch (e) {
+    if (etat.index === ici) micoIndisponible();
+  }
+}
+function demarrerChrome() {
+  const q = etat.index, ma = ++session;
+  let acquis = base;                              // texte des écoutes précédentes (Chrome se relance après chaque silence)
+  let fin = false, r = null, essais = 0, pannes = 0, demarre = false;
+  const lancer = () => {
+    r = new Reco(); r.lang = "fr-FR"; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
+    let tour = "";
+    r.onresult = ev => {
+      if (ma !== session && !fin) return;
+      essais = 0; if (!demarre && ma === session && !fin) dire("🎤 Je vous écoute… parlez, puis touchez « J'ai fini »."); demarre = true;
+      // on reconstruit tout le texte de ce tour à chaque fois : rien ne se perd, rien ne se double (bug connu d'Android)
+      const morceaux = [];
+      for (let k = 0; k < ev.results.length; k++) {
+        const t = ev.results[k][0].transcript.trim(); if (!t) continue;
+        const prec = morceaux[morceaux.length - 1];
+        if (prec && t.toLowerCase().startsWith(prec.toLowerCase())) morceaux[morceaux.length - 1] = t;   // Android répète la phrase d'avant
+        else morceaux.push(t);
+      }
+      tour = morceaux.join(" ").replace(/\s+/g, " ");
+      enregistrer((acquis + tour).trim(), q);
+    };
+    r.onstart = () => { demarre = true; if (ma === session && !fin) dire("🎤 Je vous écoute… parlez, puis touchez « J'ai fini »."); };
+    r.onerror = ev => {
+      if (ev.error === "not-allowed" || ev.error === "service-not-allowed" || ev.error === "audio-capture") { fin = true; session++; ecoute = false; if (etat.index === q) micoIndisponible(); return; }
+      if (ev.error === "no-speech" || ev.error === "aborted") return;   // silence : Chrome se relance tout seul
+      // « network », « language-not-supported »… : la dictée ne marche pas ici, on passe à l'écriture sans perdre ce qui est déjà écrit
+      if (++pannes >= 2 || !(acquis + tour).trim()) { fin = true; session++; ecoute = false; etat.dicteeKO = true; garder(); if (etat.index === q) { modeEcrire("La dictée ne marche pas en ce moment : écrivez votre réponse ci-dessous, ou touchez « Question suivante »."); } }
+    };
+    r.onend = () => {
+      if (tour) acquis = (acquis + tour).trim() + " ";
+      if (fin) { if (fermer) { const f = fermer; fermer = null; f(); } return; }
+      if (ma === session && ecoute && ++essais < 30) { try { lancer(); } catch (e) {} }   // relance immédiate, sans trou
+      else if (ma === session && ecoute) { fin = true; session++; ecoute = false; if (etat.index === q) modeEcrire("Je n'entends rien : écrivez votre réponse ci-dessous, ou touchez « Question suivante »."); }
+    };
+    r.start(); reco = r;
+  };
+  // « J'ai fini » : on arrête d'écouter mais on laisse Chrome écrire les derniers mots avant de passer à la suite
+  arretEnDouceur = () => new Promise(ok => {
+    fin = true; fermer = ok;
+    try { r.stop(); } catch (e) { ok(); }
+    setTimeout(() => { if (fermer) { fermer = null; ok(); } }, 4000);
+  });
+  try { lancer(); bouton(true); dire("Ouverture du micro…"); } catch (e) { return micoIndisponible(); }
+  setTimeout(() => { if (ma === session && ecoute && !demarre && etat.index === q) { fin = true; session++; ecoute = false; etat.dicteeKO = true; garder(); try { r.abort(); } catch (e) {} modeEcrire("La dictée ne démarre pas : écrivez votre réponse ci-dessous, ou touchez « Question suivante »."); } }, 3000);   // la dictée ne démarre jamais (navigateur sans service) : 3 s une seule fois, ensuite écriture directe
+}
+let arretEnDouceur = null, fermer = null, finVosk = null;
+function arreter(douceur) {
+  const etaitActif = ecoute;
+  session++;                                   // les nouveaux bouts de phrase ne s'écrivent plus…
+  bouton(false);
+  const attentes = [];
+  if (reco) { if (arretEnDouceur) attentes.push(arretEnDouceur()); else { try { reco.stop(); } catch (e) {} } reco = null; arretEnDouceur = null; }
+  if (vosk.noeud) { try { vosk.noeud.disconnect(); } catch (e) {} vosk.noeud = null; }
+  if (vosk.ctx) { try { vosk.ctx.close(); } catch (e) {} vosk.ctx = null; }
+  if (vosk.rec) {                              // …mais la dictée intégrée finit d'écrire tout ce qu'elle a entendu
+    const r = vosk.rec; vosk.rec = null; r.__fin = true;
+    attentes.push(new Promise(ok => {
+      r.__ok = () => { ok(); setTimeout(() => { try { r.remove(); } catch (e) {} }, 500); };
+      try { r.retrieveFinalResult(); } catch (e) { ok(); }
+      setTimeout(ok, 20000);
+    }));
+  }
+  const tout = Promise.all(attentes);
+  finVosk = tout;
+  if (etaitActif) {
+    $("micro").hidden = true; $("avant").hidden = true;    // plus de bouton micro après « J'ai fini »
+    const bilan = () => (etat.reponses[etat.index] || "").trim() ? dire("C'est noté.") : dire("Je n'ai rien entendu. Touchez « Compléter » pour réessayer, « Corriger » pour écrire, ou passez à la suite.", true);
+    if (douceur && attentes.length) { dire("✍️ J'écris la fin de votre réponse…"); tout.then(() => { if (ecoute) return; bilan(); $("apres").hidden = false; }); }
+    else { $("apres").hidden = false; bilan(); }
+  }
+  return tout;
+}
+$("micro").onclick = nav(() => (ecoute ? arreter(true) : demarrer()));
+$("completer").onclick = () => { etat.sansMicro = false; etat.dicteeKO = false; garder(); $("corriger").hidden = false; $("completer").textContent = "🎤 Compléter"; demarrer(); };
+
+/* ---------- Fin : envoi ---------- */
+function lignesRecap() {
+  const l = [];
+  ETAPES.forEach((e, p) => {
+    if (e.t === "voix") l.push([numero(p) + ". " + QUESTIONS[e.i], etat.reponses[e.i] || "(pas de réponse)", numero(p) + ". " + COURT[e.i]]);
+    else if (e.t === "choix") l.push([numero(p) + ". " + CHOIX[e.k].q, resumeChoix(CHOIX[e.k]), numero(p) + ". " + CHOIX[e.k].court]);
+    else if (e.t === "profil") l.push(["Profil (facultatif)", resumeChoix(PROFIL), "Profil"]);
+  });
+  return l;
+}
+// texte compact (intitulés courts) : moins de parties à envoyer
+function texte() { return etat.texteFige || texteCalcule(); }   // figé à la fin : un passage par WhatsApp ou une réouverture ne change plus rien
+function texteCalcule() {
+  const l = ["Questionnaire de Noël (v6) — " + (etat.prenom || "(prénom non indiqué)") + " — réf. " + etat.id, ""];
+  lignesRecap().forEach(([, r, court]) => { l.push(court + " → " + r); l.push(""); });
+  const tps = ETAPES.map((e, p) => (e.t === "voix" || e.t === "choix") && etat.temps[p] ? numero(p) + ":" + etat.temps[p] : null).filter(Boolean);
+  l.push("Durée : " + Math.max(1, Math.round(dureeTotale() / 60)) + " min" + (tps.length ? " — secondes par question : " + tps.join(" ") : ""));
+  return l.join("\n").trim();
+}
+function morceaux(t, taille) {   // le serveur garde 3000 signes par envoi : on découpe entre deux réponses
+  const tete = (k, n) => "(partie " + k + "/" + n + " — " + (etat.prenom || "?") + " · réf. " + etat.id + ")\n";
+  const utile = taille - 60;
+  if (t.length <= utile) return [tete(1, 1) + t];
+  const parts = []; let reste = t;
+  while (reste.length) {
+    let c = reste.length <= utile ? reste.length : reste.lastIndexOf("\n\n", utile);
+    if (reste.length > utile && utile - c > 500) { c = reste.lastIndexOf(" ", utile); if (c <= utile / 3) c = utile; }   // on remplit chaque partie : moins d'envois
+    parts.push(reste.slice(0, c)); reste = reste.slice(c).replace(/^\n+/, "");
+  }
+  return parts.map((x, k) => tete(k + 1, parts.length) + x);
+}
+const empreinte = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0; return h.toString(36); };
+const heure = () => Math.floor(Date.now() / 3600000);
+async function sha16(t) {   // même calcul que le serveur corrigé : SHA-256 du texte gardé, 16 premiers caractères
+  try { const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)); return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, "0")).join("").slice(0, 16); } catch (e) { return null; }
+}   // la même fenêtre d'une heure que le serveur
+async function serveurConfirme() {   // le serveur corrigé répond ici et autorise la page à lire ses réponses
+  try {
+    const ac = new AbortController(); const t = setTimeout(() => ac.abort(), 4000);
+    const r = await fetch(BASE + "/avis-etat", { mode: "cors", cache: "no-store", signal: ac.signal }); clearTimeout(t);
+    const j = await r.json(); return j && j.ok ? j : null;
+  } catch (e) { return null; }
+}
+let minuteur = null, enEnvoi = false;
+function planifier(ms) { clearTimeout(minuteur); etat.file.prochain = Date.now() + ms; garder(); minuteur = setTimeout(() => envoyer(), ms); }
+async function envoyer(force) {
+  if (enEnvoi || etat.efface) return; enEnvoi = true;
+  try {
+    const parts = morceaux(texte(), 2900);
+    const sig = empreinte(parts.join("|"));
+    if (!etat.file || etat.file.sig !== sig) etat.file = { sig, statut: parts.map(() => "attente"), heures: (etat.file && etat.file.heures) || {} };
+    garder(); afficherEtatEnvoi(parts);
+    const conf = await serveurConfirme();
+    const max = conf && conf.max ? conf.max : MAX_HEURE;
+    if (conf) etat.file.statut = etat.file.statut.map(x => x === "demande" ? "attente" : x);   // envoyées sans preuve : on les renvoie, le serveur corrigé ignore les doublons
+    for (let k = 0; k < parts.length; k++) {
+      if (etat.file.statut[k] !== "attente") continue;
+      const h = heure(); const deja = etat.file.heures[h] || 0;
+      if (!conf && deja >= max) { planifier((h + 1) * 3600000 - Date.now() + 90000); break; }   // la suite à l'heure suivante
+      try {
+        const r = await fetch(SERVEUR, { method: "POST", mode: conf ? "cors" : "no-cors", headers: { "content-type": "text/plain" }, body: JSON.stringify({ texte: parts[k], id: etat.id, partie: k + 1, total: parts.length }) });
+        etat.file.heures = { [h]: deja + 1 };
+        if (!conf) etat.file.statut[k] = "demande";          // parti, mais le serveur actuel ne peut pas le confirmer
+        else if (r.ok) {                                         // reçu : on vérifie que c'est EXACTEMENT cette version qui est gardée
+          let j = null; try { j = await r.json(); } catch (e) {}
+          if (!conf.versions) etat.file.statut[k] = "recu";      // serveur corrigé v2 (sans empreinte) : on le croit
+          else {
+            const attendu = await sha16(parts[k].slice(0, 3000).trim());
+            if (j && attendu && j.empreinte === attendu) etat.file.statut[k] = "recu";
+            else { planifier(2 * 60000); garder(); break; }        // pas la bonne version : on réessaie, on ne dit pas « reçu »
+          }
+        }
+        else if (r.status === 429) { planifier(10 * 60000); garder(); break; }
+        else { planifier(2 * 60000); garder(); break; }
+      } catch (e) {                                           // pas de connexion : rien n'est parti
+        planifier(navigator.onLine === false ? 30000 : 60000); garder(); break;
+      }
+      garder(); afficherEtatEnvoi(parts);
+    }
+    etat.envoye = etat.file.statut.every(s => s !== "attente");
+    garder(); afficherEtatEnvoi(parts);
+    if (etat.file.statut.every(s => s === "recu")) { effacerTout(); etat.efface = true; }   // reçu et confirmé : plus rien sur le téléphone
+  } finally { enEnvoi = false; }
+}
+window.addEventListener("online", () => { if (etat.file && etat.file.statut && etat.file.statut.includes("attente")) envoyer(); });
+function afficherEtatEnvoi(parts) {
+  const s = etat.file.statut, n = s.length;
+  const attente = s.filter(x => x === "attente").length, recu = s.filter(x => x === "recu").length;
+  const e = $("envoi"), d = $("envoi-detail");
+  $("renvoyer").hidden = !attente;
+  e.className = "ok";
+  const copie = recu !== n;   // une fois tout confirmé, plus besoin d'envoyer une copie
+  ["copie-titre", "wa"].forEach(x => $(x).hidden = !copie); $("mail").parentElement.hidden = !copie; if (!copie) $("wa-aide").hidden = true;
+  if (recu === n) { e.textContent = "✅ Frédéric a bien reçu vos réponses. Merci !"; d.textContent = "Elles ont été effacées de ce téléphone."; $("effacer").hidden = true; }
+  else if (!attente) { e.className = "ok attention"; e.textContent = "⚠️ Envoi demandé" + (n > 1 ? " (" + n + " parties)" : "") + ", mais pas confirmé."; d.textContent = "Nous ne pouvons pas vérifier qu'elles sont arrivées (plusieurs personnes sur la même connexion peuvent être bloquées). Envoyez la copie par WhatsApp ou par mail ci-dessous : c'est indispensable."; }
+  else {
+    e.className = "ok attention";
+    e.textContent = "⏳ " + (attente === n ? "Vos réponses ne sont pas encore parties." : attente + " partie" + (attente > 1 ? "s" : "") + " sur " + n + " pas encore partie" + (attente > 1 ? "s" : "") + ".");
+    const p = etat.file.prochain ? new Date(etat.file.prochain).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : "";
+    d.textContent = (p ? "Nouvel essai tout seul vers " + p + " si cette page reste ouverte. " : "") + "Elles sont gardées sur ce téléphone. Touchez « Renvoyer », ou envoyez la copie par WhatsApp ou par mail.";
+  }
+}
+$("renvoyer").onclick = nav(() => { clearTimeout(minuteur); envoyer(true); });
+$("copier").onclick = async () => {
+  try { await navigator.clipboard.writeText(texte()); $("copier").textContent = "✅ Copié"; }
+  catch (e) { $("copier").textContent = "Copie impossible"; }
+  setTimeout(() => $("copier").textContent = "📋 Copier", 3000);
+};
+async function finir() {
+  taire();
+  await arreter();
+  if (vosk.flux) { vosk.flux.getTracks().forEach(t => t.stop()); vosk.flux = null; }
+  chrono(ETAPES.length); etat.pas = ETAPES.length; etat.texteFige = texteCalcule(); garder(); signalerProgres(true);
+  video(11, "Merci", afficherFin, () => { etape(ETAPES.length - 1, true); });
+}
+function corpsMail(t) {   // un seul mail ; s'il est trop long pour certains téléphones, on coupe proprement entre deux réponses
+  const MAX = 6000; if (t.length <= MAX) return t;
+  let c = t.lastIndexOf("\n\n", MAX - 120); if (c < MAX / 2) c = MAX - 120;
+  return t.slice(0, c) + "\n\n[La suite ne tient pas dans ce mail : touchez « Copier » sur la page et collez-la dans un 2e mail.]";
+}
+async function afficherFin() {
+  montrer("e-fin"); rgpdFin();
+  const r = $("recap"); r.textContent = "";
+  lignesRecap().forEach(([q, rep]) => { const d = document.createElement("div"), b = document.createElement("b"); b.textContent = q; d.appendChild(b); d.appendChild(document.createTextNode(rep)); r.appendChild(d); });
+  const t = texte();
+  $("wa").href = "https://wa.me/" + WHATSAPP + "?text=" + encodeURIComponent(t);
+  $("wa-aide").hidden = !!WHATSAPP;
+  $("mail").href = "mailto:" + CONTACT + "?subject=" + encodeURIComponent("Questionnaire de Noël — " + (etat.prenom || "réponses") + " — réf. " + etat.id) + "&body=" + encodeURIComponent(corpsMail(t));
+  if (etat.file && etat.file.sig === empreinte(morceaux(t, 2900).join("|")) && !etat.file.statut.includes("attente")) { afficherEtatEnvoi(); return; }   // déjà envoyé : on ne renvoie pas
+  envoyer();
+}
+accueil();
+// reprise : des parties attendent encore (ou n'ont pas pu être confirmées) → on réessaie en silence
+if (etat.file && etat.file.statut && etat.pas >= ETAPES.length && etat.file.statut.some(x => x !== "recu")) setTimeout(() => envoyer(), 1500);
+}
+</script>
+</body>
+</html>
