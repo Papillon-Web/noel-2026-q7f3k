@@ -108,6 +108,7 @@
     <h1 class="titre">Le questionnaire de Noël</h1>
     <p class="sous">Environ 15 minutes. D'abord des questions en vidéo : vous appuyez sur le bouton rouge et vous parlez, c'est écrit tout seul (vous pouvez aussi écrire). Ensuite quelques questions à toucher. Montez le son 🔊</p>
     <input type="text" id="prenom" placeholder="Votre prénom (facultatif)" aria-label="Votre prénom (facultatif)" autocomplete="given-name" maxlength="30">
+    <label class="mesure" id="confid-l" style="background:#fdecea;border:2px solid #C62828;border-radius:12px;padding:10px 12px;color:#8E1B1B;display:flex;gap:10px;align-items:flex-start;font-size:16px;line-height:1.4"><input type="checkbox" id="confid" style="width:26px;height:26px;flex:none;margin-top:2px"> <span><b>Confidentialité</b> — Je m'engage à garder strictement confidentiel tout ce que je vois et entends ici sur Majorveil (même engagement que l'accord signé avant le film) : pas de capture d'écran, d'enregistrement ni de partage.</span></label>
     <button class="gros" id="commencer">▶ Commencer</button>
     <label class="mesure" id="mesure-l"><input type="checkbox" id="mesure"> <span>J'accepte que la page envoie, <b>sans mes réponses ni mon prénom</b>, la dernière question atteinte et le temps passé, pour savoir où les gens s'arrêtent. (Facultatif.)</span></label>
     <button class="discret" id="nouvelle" hidden>👤 Nouvelle personne : effacer les réponses de ce téléphone</button>
@@ -573,6 +574,8 @@ aConfirmer($("effacer"), "⚠️ Touchez encore pour effacer de ce téléphone",
 
 $("mesure").onchange = () => { etat.mesureOK = $("mesure").checked; garder(); };
 $("commencer").onclick = nav(() => {
+  if (!$("confid").checked) { const l = $("confid-l"); l.style.outline = "3px solid #C62828"; l.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
+  try { localStorage.setItem("mv_q_confid", new Date().toISOString()); } catch (e) {}
   etat.prenom = $("prenom").value.replace(/[\r\n\t]+/g, " ").trim().slice(0, 30); garder();
   preparerVosk();                                  // le micro se prépare pendant l'introduction
   if (etat.pas > 0) return etape(etat.pas);
